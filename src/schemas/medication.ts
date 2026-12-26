@@ -4,8 +4,12 @@ import {
   CodeableConceptSchema,
   IdentifierSchema,
   MetaSchema,
+  QuantityComparatorSchema,
   ReferenceSchema,
-} from "./common";
+  ResourceExtensionSchema,
+} from "./data-types";
+import type { ReplacePatchInput, ReplacePatchOperation } from "./patch";
+import { createOfficialIdentifiersSchema, RESOURCE_FIELDS } from "./resource";
 
 export const MedicationIdentifierSchema = IdentifierSchema.extend({
   system: z
@@ -17,16 +21,14 @@ export const MedicationIdentifierSchema = IdentifierSchema.extend({
   value: z.string().min(1),
 });
 
-export const MedicationStatusSchema = z.enum([
-  "active",
-  "inactive",
-  "entered-in-error",
-]);
+export const MedicationStatusSchema = z.enum(["active", "inactive", "entered-in-error"]);
 
 export const MedicationCodingSchema = z.object({
   system: z.string().min(1),
+  version: z.string().optional(),
   code: z.string().min(1),
   display: z.string().optional(),
+  userSelected: z.boolean().optional(),
 });
 
 export const MedicationCodeableConceptSchema = CodeableConceptSchema.extend({
@@ -35,6 +37,7 @@ export const MedicationCodeableConceptSchema = CodeableConceptSchema.extend({
 
 export const MedicationQuantitySchema = z.object({
   value: z.union([z.number(), z.string()]),
+  comparator: QuantityComparatorSchema.optional(),
   unit: z.string().optional(),
   system: z.string().optional(),
   code: z.string().optional(),
@@ -62,17 +65,10 @@ export const MedicationBatchSchema = z.object({
   expirationDate: z.string().optional(),
 });
 
-export const MedicationPatchOperationSchema = z.object({
-  op: z.literal("replace"),
-  path: z.string().min(1),
-  value: z.unknown(),
-});
-
-export const MedicationPatchSchema = z.array(MedicationPatchOperationSchema).min(1);
-
 export const MedicationBaseSchema = z.object({
   resourceType: z.literal("Medication"),
-  identifier: z.array(MedicationIdentifierSchema).optional(),
+  ...RESOURCE_FIELDS,
+  identifier: createOfficialIdentifiersSchema(MedicationIdentifierSchema).optional(),
   code: MedicationCodeableConceptSchema.optional(),
   status: MedicationStatusSchema.optional(),
   manufacturer: ReferenceSchema.optional(),
@@ -88,10 +84,13 @@ export const MedicationCreateSchema = MedicationBaseSchema;
 export const MedicationSchema = MedicationBaseSchema.extend({
   id: z.string().min(1),
   meta: MetaSchema.optional(),
-});
-
-export const MedicationUpdateParamsSchema = z.object({
-  id: z.string().min(1),
+  identifier: z.array(IdentifierSchema).optional(),
+  code: CodeableConceptSchema.optional(),
+  extension: z
+    .array(
+      ResourceExtensionSchema.extend({ valueCodeableConcept: CodeableConceptSchema.optional() }),
+    )
+    .optional(),
 });
 
 export type MedicationIdentifier = z.infer<typeof MedicationIdentifierSchema>;
@@ -102,7 +101,7 @@ export type MedicationRatio = z.infer<typeof MedicationRatioSchema>;
 export type MedicationTypeExtension = z.infer<typeof MedicationTypeExtensionSchema>;
 export type MedicationIngredient = z.infer<typeof MedicationIngredientSchema>;
 export type MedicationBatch = z.infer<typeof MedicationBatchSchema>;
-export type MedicationPatchOperation = z.infer<typeof MedicationPatchOperationSchema>;
-export type MedicationPatchInput = z.infer<typeof MedicationPatchSchema>;
+export type MedicationPatchOperation = ReplacePatchOperation;
+export type MedicationPatchInput = ReplacePatchInput;
 export type Medication = z.infer<typeof MedicationSchema>;
 export type MedicationCreateInput = z.infer<typeof MedicationCreateSchema>;

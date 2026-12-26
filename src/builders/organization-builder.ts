@@ -1,15 +1,15 @@
-import { OrganizationCreateSchema } from "../schemas/organization";
-import type {
-  OrganizationAddress,
-  OrganizationContact,
-  OrganizationCreateInput,
-  OrganizationIdentifier,
-  OrganizationReference,
-  OrganizationTelecom,
-  OrganizationType,
+import {
+  type OrganizationAddress,
+  type OrganizationContact,
+  type OrganizationCreateInput,
+  OrganizationCreateSchema,
+  type OrganizationIdentifier,
+  type OrganizationReference,
+  type OrganizationTelecom,
+  type OrganizationType,
 } from "../schemas/organization";
 
-export interface OrganizationBuilderRequiredInput {
+export interface OrganizationBuilderInput {
   active: boolean;
   identifier: OrganizationIdentifier;
   name: string;
@@ -19,7 +19,7 @@ export interface OrganizationBuilderRequiredInput {
 export class OrganizationBuilder {
   private draft: OrganizationCreateInput;
 
-  public constructor(input: OrganizationBuilderRequiredInput) {
+  public constructor(input: OrganizationBuilderInput) {
     this.draft = OrganizationCreateSchema.parse({
       resourceType: "Organization",
       active: input.active,
@@ -84,6 +84,6 @@ export class OrganizationBuilder {
   }
 }
 
-export function createOrganizationBuilder(input: OrganizationBuilderRequiredInput): OrganizationBuilder {
+export function createOrganizationBuilder(input: OrganizationBuilderInput): OrganizationBuilder {
   return new OrganizationBuilder(input);
 }

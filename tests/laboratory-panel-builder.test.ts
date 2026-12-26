@@ -227,8 +227,8 @@ describe("laboratory panel builder", () => {
       ],
     });
 
-    expect(observation.subject.reference).toBe("Patient/new");
-    expect(observation.encounter.reference).toBe("Encounter/new");
+    expect(observation.subject?.reference).toBe("Patient/new");
+    expect(observation.encounter?.reference).toBe("Encounter/new");
     expect(observation.specimen?.reference).toBe("Specimen/spm-2");
     expect(diagnosticReport.subject.reference).toBe("Patient/new");
     expect(diagnosticReport.encounter.reference).toBe("Encounter/new");

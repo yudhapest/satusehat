@@ -68,7 +68,7 @@ const medicationBuilder = createEncounterMedicationBuilder({
     ],
   });
 
-const medication = await client.medication.create(medicationBuilder.buildMedication());
+const medication = await client.medication.create(medicationBuilder.build());
 
 const medicationReference = medicationBuilder.buildMedicationReference({
   medicationId: medication.id,
@@ -88,7 +88,7 @@ const medicationRequest = await client.medicationRequest.create(
       intent: "order",
       medicationReference,
     },
-  }).buildMedicationRequest(),
+  }).build(),
 );
 
 const medicationAdministration = await client.medicationAdministration.create(
@@ -109,7 +109,7 @@ const medicationAdministration = await client.medicationAdministration.create(
     .setRequest({
       reference: `MedicationRequest/${medicationRequest.id}`,
     })
-    .buildMedicationAdministration(),
+    .build(),
 );
 ```
 
@@ -223,7 +223,7 @@ const conditionBuilder = createEncounterConditionBuilder({
   },
 });
 
-const condition = await client.condition.create(conditionBuilder.buildCondition());
+const condition = await client.condition.create(conditionBuilder.build());
 
 const procedure = await client.procedure.create(
   createEncounterProcedureBuilder({
@@ -248,7 +248,7 @@ const procedure = await client.procedure.create(
       reference: `Condition/${condition.id}`,
       display: condition.code?.coding[0]?.display,
     })
-    .buildProcedure(),
+    .build(),
 );
 
 const medicationBuilder = createEncounterMedicationBuilder({
@@ -285,7 +285,7 @@ const medicationBuilder = createEncounterMedicationBuilder({
   })
   .setStatus("active");
 
-const medication = await client.medication.create(medicationBuilder.buildMedication());
+const medication = await client.medication.create(medicationBuilder.build());
 
 const medicationReference = medicationBuilder.buildMedicationReference({
   medicationId: medication.id,
@@ -320,7 +320,7 @@ const medicationRequest = await client.medicationRequest.create(
       sequence: 1,
       text: "Minum 1 tablet 3 kali sehari sesudah makan",
     })
-    .buildMedicationRequest(),
+    .build(),
 );
 
 const medicationAdministration = await client.medicationAdministration.create(
@@ -350,13 +350,13 @@ const medicationAdministration = await client.medicationAdministration.create(
     .addNote({
       text: "Parasetamol oral diberikan setelah evaluasi dokter selesai.",
     })
-    .buildMedicationAdministration(),
+    .build(),
 );
 ```
 
 ## Method Utama
 
-- `mergeMedication(partialMedication)`
+- `merge(partialMedication)`
 - `addIdentifier(identifier)`
 - `setCode(codeableConcept)`
 - `setStatus(status)`
@@ -367,11 +367,11 @@ const medicationAdministration = await client.medicationAdministration.create(
 - `setBatch(batch)`
 - `addExtension(extension)`
 - `setMedicationType(valueCodeableConcept)`
-- `buildMedication()`
+- `build()`
 - `buildMedicationReference({ medicationId | medicationReference, display? })`
 
 ## Catatan
 
-- `buildMedication()` selalu menghasilkan payload `Medication` yang valid terhadap schema SDK.
+- `build()` selalu menghasilkan payload `Medication` yang valid terhadap schema SDK.
 - `buildMedicationReference(...)` membantu menjaga referensi obat tetap konsisten saat payload hasil `Medication` dipakai lagi oleh builder lain.
 - Kalau `display` tidak diberikan saat membangun referensi, helper akan mencoba memakai `display` dari `medication.code.coding`.

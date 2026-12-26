@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 
-import { createSatuSehatClient, SatuSehatValidationError } from "../src";
 import type { AllergyIntoleranceCreateInput } from "../src";
+import { SatuSehatValidationError, createSatuSehatClient } from "../src";
 import { expect } from "./helpers/expect";
 
 const allergyIntolerancePayload: AllergyIntoleranceCreateInput = {
@@ -132,7 +132,7 @@ describe("allergyIntolerance endpoint", () => {
 
     expect(result.total).toBe(1);
     expect(result.entry?.[0]?.resource.id).toBe("6c1202d7-660a-473b-b1c9-f536c0c40283");
-    expect(result.entry?.[0]?.resource.code.coding[0]?.code).toBe("294513009");
+    expect(result.entry?.[0]?.resource.code.coding?.[0]?.code).toBe("294513009");
   });
 
   test("posts a validated allergy intolerance resource", async () => {

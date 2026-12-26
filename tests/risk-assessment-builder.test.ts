@@ -53,7 +53,9 @@ describe("risk assessment builder", () => {
       "Observation/af8ac2e3-0e72-45d7-ab8a-332f52fccbcd",
     );
     expect(riskAssessment.prediction?.[0]?.probabilityDecimal).toBe(0.32);
-    expect(riskAssessment.mitigation).toBe("Anjurkan modifikasi gaya hidup dan follow-up kardiologi.");
+    expect(riskAssessment.mitigation).toBe(
+      "Anjurkan modifikasi gaya hidup dan follow-up kardiologi.",
+    );
   });
 
   test("switches between occurrenceDateTime and occurrencePeriod cleanly", () => {

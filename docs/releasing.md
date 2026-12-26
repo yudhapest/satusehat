@@ -21,7 +21,7 @@ npm run changeset
 ```bash
 npm run version-packages
 npm install          # sinkronkan package-lock.json
-npm run verify       # typecheck + test + build
+npm run verify       # format + typecheck + test + build
 ```
 
 4. Commit, buat tag (harus sama dengan `version` di `package.json`), lalu push:
@@ -56,6 +56,8 @@ Repo asal ada di remote `upstream` (`digitalmedika/satusehat`):
 git fetch upstream
 git merge upstream/main
 ```
+
+Struktur folder dan format kode fork ini berbeda dari upstream (lihat [Arsitektur](./architecture.md)), jadi konflik saat merge wajar. Pertahankan struktur fork, pindahkan perubahan upstream ke file yang sesuai, lalu jalankan `npm run format`.
 
 Test baru dari upstream masih memakai `bun:test`. Setelah merge, ganti import-nya:
 

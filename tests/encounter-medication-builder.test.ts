@@ -1,5 +1,6 @@
 import { describe, test } from "node:test";
 
+import type { EncounterCreateInput } from "../src";
 import {
   createEmergencyEncounterHistory,
   createEncounterBuilder,
@@ -9,7 +10,6 @@ import {
   createEncounterMedicationRequestBuilder,
   createEncounterProcedureBuilder,
 } from "../src";
-import type { EncounterCreateInput } from "../src";
 import { createEncounterFixture } from "./fixtures/encounter";
 import { expect } from "./helpers/expect";
 
@@ -100,7 +100,7 @@ describe("encounter -> medication builder", () => {
         expirationDate: "2027-12-31",
       });
 
-    const medication = builder.buildMedication();
+    const medication = builder.build();
     const medicationReference = builder.buildMedicationReference({
       medicationId: "med-123",
     });
@@ -150,7 +150,7 @@ describe("encounter -> medication builder", () => {
           },
         ],
       })
-      .mergeMedication({
+      .merge({
         manufacturer: {
           reference: "Organization/10000004",
           display: "RS SATUSEHAT",
@@ -171,7 +171,7 @@ describe("encounter -> medication builder", () => {
         },
       });
 
-    const medication = builder.buildMedication();
+    const medication = builder.build();
     const medicationReference = builder.buildMedicationReference({
       medicationReference: {
         reference: "Medication/custom-med",
@@ -249,7 +249,7 @@ describe("encounter -> medication builder", () => {
           ],
         },
       },
-    }).buildProcedure();
+    }).build();
 
     const medicationBuilder = createEncounterMedicationBuilder({
       medication: {
@@ -306,7 +306,7 @@ describe("encounter -> medication builder", () => {
         reference: "Procedure/proc-igd-1",
         display: procedure.code.coding[0]?.display,
       })
-      .buildMedicationRequest();
+      .build();
 
     const medicationAdministration = createEncounterMedicationAdministrationBuilder({
       subject: encounterDraft.subject,
@@ -323,10 +323,10 @@ describe("encounter -> medication builder", () => {
         reference: "MedicationRequest/mr-igd-1",
       })
       .addSupportingInformation(conditionReference)
-      .buildMedicationAdministration();
+      .build();
 
-    expect(medicationBuilder.buildMedication().identifier?.[0]?.value).toBe("MED-IGD-001");
-    expect(medicationRequest.medicationReference.display).toBe("Paracetamol 500 mg tablet");
+    expect(medicationBuilder.build().identifier?.[0]?.value).toBe("MED-IGD-001");
+    expect(medicationRequest.medicationReference?.display).toBe("Paracetamol 500 mg tablet");
     expect(medicationRequest.reasonReference?.[0]?.reference).toBe("Condition/cond-igd-1");
     expect(medicationRequest.basedOn?.[0]?.reference).toBe("Procedure/proc-igd-1");
     expect(medicationAdministration.medicationReference?.reference).toBe("Medication/med-igd-1");

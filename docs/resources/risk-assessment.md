@@ -46,8 +46,8 @@ Field opsional yang saat ini dimodelkan:
 - `occurrencePeriod`
 - `condition`
 - `performer`
-- `reasonCode`
-- `reasonReference`
+- `reasonCode` (array)
+- `reasonReference` (array)
 - `basis`
 - `prediction`
 - `mitigation`

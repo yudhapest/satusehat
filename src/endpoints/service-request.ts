@@ -1,84 +1,29 @@
-import { z } from "zod";
-
-import { type Transport } from "../client/transport";
+import type { Transport } from "../http/transport";
 import {
+  type ServiceRequest,
   ServiceRequestBundleSchema,
+  type ServiceRequestCreateInput,
   ServiceRequestCreateSchema,
-  ServiceRequestPatchSchema,
   ServiceRequestSchema,
+  type ServiceRequestSearchParams,
   ServiceRequestSearchParamsSchema,
-  ServiceRequestUpdateParamsSchema,
+  type ServiceRequestSearchResponse,
 } from "../schemas/service-request";
-import type {
+import { type ResourceClient, createResourceClient } from "./resource-client";
+
+export type ServiceRequestClient = ResourceClient<
   ServiceRequestCreateInput,
-  ServiceRequestPatchInput,
+  ServiceRequest,
   ServiceRequestSearchParams,
-} from "../schemas/service-request";
+  ServiceRequestSearchResponse
+>;
 
-const ServiceRequestIdParamsSchema = z.object({
-  id: z.string().min(1),
-});
-
-export function createServiceRequestClient(transport: Transport) {
-  return {
-    create(input: ServiceRequestCreateInput, signal?: AbortSignal) {
-      return transport.request({
-        method: "POST",
-        path: "/ServiceRequest",
-        body: input,
-        bodySchema: ServiceRequestCreateSchema,
-        responseSchema: ServiceRequestSchema,
-        ...(signal ? { signal } : {}),
-      });
-    },
-
-    getById(input: { id: string; signal?: AbortSignal }) {
-      const parsed = ServiceRequestIdParamsSchema.parse({ id: input.id });
-
-      return transport.request({
-        method: "GET",
-        path: `/ServiceRequest/${parsed.id}`,
-        responseSchema: ServiceRequestSchema,
-        ...(input.signal ? { signal: input.signal } : {}),
-      });
-    },
-
-    search(input: ServiceRequestSearchParams, signal?: AbortSignal) {
-      return transport.request({
-        method: "GET",
-        path: "/ServiceRequest",
-        query: input,
-        querySchema: ServiceRequestSearchParamsSchema,
-        responseSchema: ServiceRequestBundleSchema,
-        ...(signal ? { signal } : {}),
-      });
-    },
-
-    patch(input: { id: string; body: ServiceRequestPatchInput; signal?: AbortSignal }) {
-      const params = ServiceRequestUpdateParamsSchema.parse({ id: input.id });
-
-      return transport.request({
-        method: "PATCH",
-        path: `/ServiceRequest/${params.id}`,
-        body: input.body,
-        bodySchema: ServiceRequestPatchSchema,
-        responseSchema: ServiceRequestSchema,
-        ...(input.signal ? { signal: input.signal } : {}),
-      });
-    },
-
-    update(input: { id: string; body: ServiceRequestCreateInput; signal?: AbortSignal }) {
-      const params = ServiceRequestUpdateParamsSchema.parse({ id: input.id });
-
-      return transport.request({
-        method: "PUT",
-        path: `/ServiceRequest/${params.id}`,
-        body: input.body,
-        bodySchema: ServiceRequestCreateSchema,
-        resourceId: params.id,
-        responseSchema: ServiceRequestSchema,
-        ...(input.signal ? { signal: input.signal } : {}),
-      });
-    },
-  };
+export function createServiceRequestClient(transport: Transport): ServiceRequestClient {
+  return createResourceClient(transport, {
+    resourceType: "ServiceRequest",
+    createSchema: ServiceRequestCreateSchema,
+    resourceSchema: ServiceRequestSchema,
+    bundleSchema: ServiceRequestBundleSchema,
+    searchParamsSchema: ServiceRequestSearchParamsSchema,
+  });
 }

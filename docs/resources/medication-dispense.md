@@ -116,3 +116,14 @@ const updated = await client.medicationDispense.patch({
   ],
 });
 ```
+
+## Medication di dalam `contained`
+
+Sama seperti `MedicationRequest`: sisipkan `Medication` di `contained` dan rujuk dengan `medicationReference: { reference: "#id" }`.
+
+## Obat kronis
+
+Kirim dua `MedicationDispense`, masing-masing dengan identifier berikut di `identifier`:
+
+- hari ke 1-7: `MEDICATION_DISPENSE_CLAIM_TYPES["hari-1-7"]`
+- hari ke 8-30: `MEDICATION_DISPENSE_CLAIM_TYPES["hari-8-30"]`

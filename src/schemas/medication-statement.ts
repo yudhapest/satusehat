@@ -1,13 +1,16 @@
 import { z } from "zod";
 
+import { createSearchBundleSchema } from "./bundle";
 import {
   CodeableConceptSchema,
-  createSearchBundleSchema,
   IdentifierSchema,
   MetaSchema,
   PeriodSchema,
   ReferenceSchema,
-} from "./common";
+} from "./data-types";
+import type { ReplacePatchInput, ReplacePatchOperation } from "./patch";
+import { ContainedResourceSchema, RESOURCE_FIELDS } from "./resource";
+import { COMMON_SEARCH_PARAMS } from "./search-params";
 
 export const MedicationStatementIdentifierSchema = IdentifierSchema.extend({
   value: z.string().min(1),
@@ -50,18 +53,9 @@ export const MedicationStatementDosageSchema = z
   })
   .passthrough();
 
-export const MedicationStatementPatchOperationSchema = z.object({
-  op: z.literal("replace"),
-  path: z.string().min(1),
-  value: z.unknown(),
-});
-
-export const MedicationStatementPatchSchema = z
-  .array(MedicationStatementPatchOperationSchema)
-  .min(1);
-
 export const MedicationStatementSearchParamsSchema = z
   .object({
+    ...COMMON_SEARCH_PARAMS,
     subject: z.string().min(1).optional(),
     context: z.guid().optional(),
   })
@@ -72,25 +66,24 @@ export const MedicationStatementSearchParamsSchema = z
 
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
-      message:
-        "Use at least one MedicationStatement search parameter: subject or context",
+      message: "Use at least one MedicationStatement search parameter: subject or context",
       path: ["subject"],
     });
   });
 
 // Contained resources, for example the Medication referenced as "#id" by medicationReference
 // when the drug came from the same facility (Ketentuan Pengisian Riwayat Pengobatan).
-export const MedicationStatementContainedResourceSchema = z
-  .object({ resourceType: z.string().min(1), id: z.string().min(1) })
-  .passthrough();
+export const MedicationStatementContainedResourceSchema = ContainedResourceSchema;
 
 const MedicationStatementBaseObjectSchema = z.object({
   resourceType: z.literal("MedicationStatement"),
+  ...RESOURCE_FIELDS,
   contained: z.array(MedicationStatementContainedResourceSchema).optional(),
   identifier: z.array(MedicationStatementIdentifierSchema).optional(),
   basedOn: z.array(ReferenceSchema).optional(),
   partOf: z.array(ReferenceSchema).optional(),
   status: MedicationStatementStatusSchema,
+  statusReason: z.array(CodeableConceptSchema).optional(),
   category: CodeableConceptSchema.optional(),
   medicationCodeableConcept: CodeableConceptSchema.optional(),
   medicationReference: ReferenceSchema.optional(),
@@ -138,54 +131,30 @@ function validateMedicationStatementInvariants(
   if (hasEffectiveDateTime && hasEffectivePeriod) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
-      message:
-        "MedicationStatement accepts only one of effectiveDateTime or effectivePeriod",
+      message: "MedicationStatement accepts only one of effectiveDateTime or effectivePeriod",
       path: ["effectivePeriod"],
     });
   }
 }
 
-export const MedicationStatementCreateSchema =
-  MedicationStatementBaseObjectSchema.superRefine(
-    validateMedicationStatementInvariants,
-  );
+export const MedicationStatementCreateSchema = MedicationStatementBaseObjectSchema.superRefine(
+  validateMedicationStatementInvariants,
+);
 
 export const MedicationStatementSchema = MedicationStatementBaseObjectSchema.extend({
   id: z.string().min(1),
   meta: MetaSchema.optional(),
 }).superRefine(validateMedicationStatementInvariants);
 
-export const MedicationStatementUpdateParamsSchema = z.object({
-  id: z.string().min(1),
-});
-
 export const MedicationStatementBundleSchema = createSearchBundleSchema(MedicationStatementSchema);
 
-export type MedicationStatementIdentifier = z.infer<
-  typeof MedicationStatementIdentifierSchema
->;
-export type MedicationStatementStatus = z.infer<
-  typeof MedicationStatementStatusSchema
->;
-export type MedicationStatementNote = z.infer<
-  typeof MedicationStatementNoteSchema
->;
-export type MedicationStatementDosage = z.infer<
-  typeof MedicationStatementDosageSchema
->;
-export type MedicationStatementPatchOperation = z.infer<
-  typeof MedicationStatementPatchOperationSchema
->;
-export type MedicationStatementPatchInput = z.infer<
-  typeof MedicationStatementPatchSchema
->;
+export type MedicationStatementIdentifier = z.infer<typeof MedicationStatementIdentifierSchema>;
+export type MedicationStatementStatus = z.infer<typeof MedicationStatementStatusSchema>;
+export type MedicationStatementNote = z.infer<typeof MedicationStatementNoteSchema>;
+export type MedicationStatementDosage = z.infer<typeof MedicationStatementDosageSchema>;
+export type MedicationStatementPatchOperation = ReplacePatchOperation;
+export type MedicationStatementPatchInput = ReplacePatchInput;
 export type MedicationStatement = z.infer<typeof MedicationStatementSchema>;
-export type MedicationStatementCreateInput = z.infer<
-  typeof MedicationStatementCreateSchema
->;
-export type MedicationStatementSearchParams = z.infer<
-  typeof MedicationStatementSearchParamsSchema
->;
-export type MedicationStatementSearchResponse = z.infer<
-  typeof MedicationStatementBundleSchema
->;
+export type MedicationStatementCreateInput = z.infer<typeof MedicationStatementCreateSchema>;
+export type MedicationStatementSearchParams = z.infer<typeof MedicationStatementSearchParamsSchema>;
+export type MedicationStatementSearchResponse = z.infer<typeof MedicationStatementBundleSchema>;

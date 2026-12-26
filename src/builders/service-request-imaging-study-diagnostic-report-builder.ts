@@ -1,30 +1,38 @@
-import { DiagnosticReportCreateSchema } from "../schemas/diagnostic-report";
-import { ImagingStudyCreateSchema } from "../schemas/imaging-study";
-import { ServiceRequestCreateSchema } from "../schemas/service-request";
-import type { Reference } from "../schemas/common";
-import type {
-  DiagnosticReportCreateInput,
-  DiagnosticReportMedia,
+import { SatuSehatBuilderError } from "../core/errors";
+import type { Reference } from "../schemas/data-types";
+import {
+  type DiagnosticReportCreateInput,
+  DiagnosticReportCreateSchema,
+  type DiagnosticReportMedia,
 } from "../schemas/diagnostic-report";
-import type {
-  ImagingStudyCreateInput,
-  ImagingStudyNote,
-  ImagingStudySeries,
+import {
+  type ImagingStudyCreateInput,
+  ImagingStudyCreateSchema,
+  type ImagingStudyNote,
+  type ImagingStudySeries,
 } from "../schemas/imaging-study";
-import type {
-  ServiceRequestCreateInput,
-  ServiceRequestNote,
+import {
+  type ServiceRequestCreateInput,
+  ServiceRequestCreateSchema,
+  type ServiceRequestNote,
 } from "../schemas/service-request";
+import {
+  appendUniqueReference,
+  appendUniqueReferences,
+  resolveReferenceList,
+  resolveServiceRequestReference,
+} from "./reference-links";
+import type { ResourceOverrides } from "./resource-overrides";
 
 export interface ServiceRequestImagingStudyDiagnosticReportBuilderInput {
   subject: Reference;
   encounter: Reference;
   serviceRequest: Pick<ServiceRequestCreateInput, "status" | "intent" | "code"> &
-    Partial<Omit<ServiceRequestCreateInput, "resourceType" | "subject" | "encounter">>;
+    ResourceOverrides<ServiceRequestCreateInput>;
   imagingStudy: Pick<ImagingStudyCreateInput, "identifier" | "status" | "modality"> &
     Partial<Omit<ImagingStudyCreateInput, "resourceType" | "subject" | "encounter" | "basedOn">>;
   diagnosticReport: Pick<DiagnosticReportCreateInput, "status" | "code"> &
-    Partial<Omit<DiagnosticReportCreateInput, "resourceType" | "subject" | "encounter">>;
+    ResourceOverrides<DiagnosticReportCreateInput>;
 }
 
 export interface RadiologyServiceRequestBuildLinks {
@@ -41,18 +49,12 @@ export interface RadiologyDiagnosticReportBuildLinks extends RadiologyServiceReq
   imagingStudyReferences?: Reference[];
 }
 
-type ServiceRequestMutableInput = Partial<
-  Omit<ServiceRequestCreateInput, "resourceType" | "subject" | "encounter">
->;
 type ImagingStudyDraftInput = Pick<ImagingStudyCreateInput, "identifier" | "status" | "modality"> &
   Partial<Omit<ImagingStudyCreateInput, "resourceType" | "subject" | "encounter" | "basedOn">>;
-type ImagingStudyMutableInput = Partial<
+type ImagingStudyOverrides = Partial<
   Omit<ImagingStudyDraftInput, "identifier" | "status" | "modality">
 > &
   Partial<Pick<ImagingStudyDraftInput, "identifier" | "status" | "modality">>;
-type DiagnosticReportMutableInput = Partial<
-  Omit<DiagnosticReportCreateInput, "resourceType" | "subject" | "encounter">
->;
 
 export class ServiceRequestImagingStudyDiagnosticReportBuilder {
   private serviceRequestDraft: ServiceRequestCreateInput;
@@ -96,7 +98,7 @@ export class ServiceRequestImagingStudyDiagnosticReportBuilder {
     return this;
   }
 
-  public mergeServiceRequest(input: ServiceRequestMutableInput): this {
+  public mergeServiceRequest(input: ResourceOverrides<ServiceRequestCreateInput>): this {
     this.serviceRequestDraft = ServiceRequestCreateSchema.parse({
       ...this.serviceRequestDraft,
       ...input,
@@ -104,7 +106,7 @@ export class ServiceRequestImagingStudyDiagnosticReportBuilder {
     return this;
   }
 
-  public mergeImagingStudy(input: ImagingStudyMutableInput): this {
+  public mergeImagingStudy(input: ImagingStudyOverrides): this {
     this.imagingStudyDraft = parseImagingStudyDraft({
       ...this.imagingStudyDraft,
       ...input,
@@ -112,7 +114,7 @@ export class ServiceRequestImagingStudyDiagnosticReportBuilder {
     return this;
   }
 
-  public mergeDiagnosticReport(input: DiagnosticReportMutableInput): this {
+  public mergeDiagnosticReport(input: ResourceOverrides<DiagnosticReportCreateInput>): this {
     this.diagnosticReportDraft = DiagnosticReportCreateSchema.parse({
       ...this.diagnosticReportDraft,
       ...input,
@@ -153,13 +155,11 @@ export class ServiceRequestImagingStudyDiagnosticReportBuilder {
     return ServiceRequestCreateSchema.parse(this.serviceRequestDraft);
   }
 
-  public buildImagingStudy(
-    links: RadiologyImagingStudyBuildLinks = {},
-  ): ImagingStudyCreateInput {
+  public buildImagingStudy(links: RadiologyImagingStudyBuildLinks = {}): ImagingStudyCreateInput {
     const serviceRequestReference = resolveServiceRequestReference(links);
 
     if (!serviceRequestReference) {
-      throw new Error(
+      throw new SatuSehatBuilderError(
         "ImagingStudy requires a ServiceRequest link. Provide serviceRequestId or serviceRequestReference when calling buildImagingStudy(...).",
       );
     }
@@ -211,74 +211,4 @@ function parseImagingStudyDraft(input: ImagingStudyDraftInput): ImagingStudyDraf
     encounter: true,
     basedOn: true,
   }).parse(input);
-}
-
-function resolveServiceRequestReference(
-  links: RadiologyServiceRequestBuildLinks,
-): Reference | undefined {
-  if (links.serviceRequestReference) {
-    return links.serviceRequestReference;
-  }
-
-  if (links.serviceRequestId) {
-    return {
-      reference: `ServiceRequest/${links.serviceRequestId}`,
-    };
-  }
-
-  return undefined;
-}
-
-function appendUniqueReference(
-  existing: Reference[] | undefined,
-  reference: Reference,
-): Reference[] {
-  const items = existing ?? [];
-
-  if (items.some((item) => item.reference === reference.reference)) {
-    return items;
-  }
-
-  return [...items, reference];
-}
-
-function appendUniqueReferences(
-  existing: Reference[] | undefined,
-  references: Reference[],
-): Reference[] {
-  return references.reduce((items, reference) => appendUniqueReference(items, reference), existing ?? []);
-}
-
-function resolveReferenceList(input: {
-  id?: string | undefined;
-  ids?: string[] | undefined;
-  reference?: Reference | undefined;
-  references?: Reference[] | undefined;
-  resourceType: string;
-}): Reference[] {
-  const resolved: Reference[] = [];
-
-  if (input.reference) {
-    resolved.push(input.reference);
-  }
-
-  if (input.references) {
-    resolved.push(...input.references);
-  }
-
-  if (input.id) {
-    resolved.push({
-      reference: `${input.resourceType}/${input.id}`,
-    });
-  }
-
-  if (input.ids) {
-    resolved.push(
-      ...input.ids.map((id) => ({
-        reference: `${input.resourceType}/${id}`,
-      })),
-    );
-  }
-
-  return appendUniqueReferences([], resolved);
 }

@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 
-import { createSatuSehatClient, SatuSehatValidationError } from "../src";
+import { SatuSehatValidationError, createSatuSehatClient } from "../src";
 import { expect } from "./helpers/expect";
 
 const serviceRequestPayload = {
@@ -101,7 +101,7 @@ describe("serviceRequest endpoint", () => {
     );
     await expect(
       client.serviceRequest.search({
-        identifier: "http://sys-ids.kemkes.go.id/img-accession-no/100000030009|CR.221005.002",
+        category: "http://snomed.info/sct|183829003",
       }),
     ).rejects.toBeInstanceOf(SatuSehatValidationError);
   });

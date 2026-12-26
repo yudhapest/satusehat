@@ -104,12 +104,12 @@ const medicationRequest = await client.medicationRequest.create({
 });
 ```
 
-SDK saat ini menerima dua pola `identifier.system` untuk `MedicationRequest` karena implementasi SATUSEHAT di lapangan bisa berbeda:
+Panduan dan koleksi Postman resmi mengirim dua `identifier` untuk setiap `MedicationRequest`:
 
-- `http://sys-ids.kemkes.go.id/prescription/{organization-ihs-number}/{subsystem}`
-- `http://sys-ids.kemkes.go.id/prescription-item/{organization-ihs-number}`
+- nomor resep: `http://sys-ids.kemkes.go.id/prescription/{organization-ihs-number}`
+- nomor item di resep itu: `http://sys-ids.kemkes.go.id/prescription-item/{organization-ihs-number}`
 
-Gunakan pola yang benar-benar diterima oleh environment SATUSEHAT Anda. Untuk integrasi resep per-item seperti di SIMRS/RME, pola `prescription-item/{organization-ihs-number}` sering lebih cocok.
+Bentuk lama `prescription/{organization-ihs-number}/{subsystem}` tetap diterima.
 
 ## Update
 
@@ -136,3 +136,20 @@ const updated = await client.medicationRequest.patch({
 
 - Search `MedicationRequest` di SDK ini mengikuti parameter resmi SATUSEHAT yaitu `subject` dan `encounter`.
 - Resource ini biasanya berpasangan dengan `Medication`. SDK saat ini baru memodelkan sisi `MedicationRequest` dulu agar alur resep bisa mulai dipakai, dan `Medication` bisa kita tambahkan berikutnya.
+
+## Medication di dalam `contained`
+
+Panduan SATUSEHAT menerima `Medication` yang disisipkan di `contained` dan dirujuk dengan `#id` (1 kali POST). Riwayat perubahan panduan menyebut pengiriman `Medication` terpisah sudah tidak bisa dipakai untuk peresepan dan pengeluaran obat, jadi pakai cara ini:
+
+```ts
+await client.medicationRequest.create({
+  resourceType: "MedicationRequest",
+  contained: [{ ...medication, id: "med-1" }],
+  status: "active",
+  intent: "order",
+  medicationReference: { reference: "#med-1" },
+  subject: { reference: "Patient/100000030009" },
+});
+```
+
+Isi `contained` dikirim apa adanya; SDK hanya memeriksa `resourceType` dan `id`.

@@ -55,17 +55,24 @@ const allergyIntolerance = await client.allergyIntolerance.create({
       },
     ],
   },
+  category: ["food"],
   code: {
     coding: [
       {
         system: "http://snomed.info/sct",
-        code: "294513009",
-        display: "Penicillin allergy",
+        code: "227493005",
+        display: "Cashew nuts",
       },
     ],
   },
   patient: {
     reference: "Patient/100000030009",
+  },
+  encounter: {
+    reference: "Encounter/2b2d0a3e-082a-4fe9-ae13-da9c3b5e422f",
+  },
+  recorder: {
+    reference: "Practitioner/N10000001",
   },
 });
 ```
@@ -89,4 +96,6 @@ const updated = await client.allergyIntolerance.patch({
 
 - `search` mewajibkan `patient`
 - `code` opsional, tetapi bila dipakai akan divalidasi sebagai string non-kosong
-- `code` pada resource dan `patient.reference` dimodelkan sebagai field wajib untuk payload create/update
+- `create` dan `update` mewajibkan `category`, `code` (dengan `coding`), `patient`, `encounter`, dan `recorder`, sesuai panduan Rawat Jalan, IGD, dan Rawat Inap
+- `clinicalStatus` dan `verificationStatus` opsional, tetapi bila diisi harus memakai kode dan CodeSystem resmi (`ALLERGY_INTOLERANCE_CLINICAL_STATUSES`, `ALLERGY_INTOLERANCE_VERIFICATION_STATUSES`)
+- Data yang dibaca (`getById`, `search`) divalidasi lebih longgar: `code`, `clinicalStatus`, dan `verificationStatus` boleh hanya berisi `text`, jadi cek `code.coding` sebelum dipakai

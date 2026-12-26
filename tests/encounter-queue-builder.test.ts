@@ -110,9 +110,7 @@ describe("encounter queue builder", () => {
 
     expect(finalEncounter.status).toBe("finished");
     expect(finalEncounter.diagnosis?.[0]?.condition.reference).toBe("Condition/cond-456");
-    expect(finalEncounter.participant?.[0]?.individual?.reference).toBe(
-      "Practitioner/10006330933",
-    );
+    expect(finalEncounter.participant?.[0]?.individual?.reference).toBe("Practitioner/10006330933");
   });
 
   test("requires configured condition and known stage when building queue workflow outputs", () => {

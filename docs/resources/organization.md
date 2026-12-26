@@ -7,6 +7,7 @@ Resource `organization` saat ini mendukung:
 - `getById`
 - `search`
 - `create`
+- `patch`
 - `update`
 
 ## Search

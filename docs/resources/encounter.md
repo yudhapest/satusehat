@@ -44,12 +44,14 @@ Field wajib yang saat ini dimodelkan:
 - `status`
 - minimal 1 `statusHistory`
 - `class`
-- minimal 1 `classHistory`
 - `subject`
 - `period`
-- minimal 1 `reasonCode`
 - minimal 1 `location`
 - `serviceProvider`
+
+`classHistory` hanya perlu diisi bila kelas kunjungan berubah, misalnya dari IGD ke observasi. `EncounterBuilder` tetap mengisinya otomatis.
+
+Elemen wajib tambahan berbeda per layanan (misalnya `participant` dan ServiceClass untuk IGD). Lihat [Elemen wajib per layanan](../helpers/encounter-builder.md#elemen-wajib-per-layanan). `reasonCode` opsional.
 
 Catatan: `diagnosis` saat ini dibuat opsional di schema SDK supaya flow create awal tanpa diagnosis tetap bisa divalidasi. Ini berguna untuk kasus di mana `Condition` baru tersedia setelah `Encounter` berhasil dibuat.
 
@@ -97,6 +99,25 @@ const encounter = await client.encounter.create({
     reference: "Patient/100000030009",
     display: "Budi Santoso",
   },
+  participant: [
+    {
+      type: [
+        {
+          coding: [
+            {
+              system: "http://terminology.hl7.org/CodeSystem/v3-ParticipationType",
+              code: "ATND",
+              display: "attender",
+            },
+          ],
+        },
+      ],
+      individual: {
+        reference: "Practitioner/N10000001",
+        display: "Dokter Bronsig",
+      },
+    },
+  ],
   period: {
     start: "2024-04-01T01:00:00+00:00",
     end: "2024-04-01T02:00:00+00:00",
@@ -171,3 +192,4 @@ const updated = await client.encounter.patch({
 
 - Search `Encounter` yang dimodelkan di SDK ini mengikuti parameter `subject` yang terdokumentasi pada API SATUSEHAT.
 - Schema saat ini fokus pada elemen inti yang umum dipakai untuk pencatatan kunjungan. Jika nanti kita perlu perluas ke use case tertentu, field tambahan masih bisa kita tambahkan tanpa mengubah pola client yang ada.
+- Data yang dibaca (`getById`, `search`) divalidasi lebih longgar daripada data yang dikirim: `diagnosis.use` dan `diagnosis.rank` bisa kosong, dan `reasonCode`, `participant.type`, `admitSource`, serta `dischargeDisposition` boleh hanya berisi `text`. `update` tetap memvalidasi penuh sebelum mengirim.

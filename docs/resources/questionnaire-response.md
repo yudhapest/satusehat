@@ -14,7 +14,8 @@ Resource `questionnaireResponse` saat ini mendukung:
 
 Sesuai dokumentasi SATUSEHAT, mode pencarian yang saat ini dimodelkan di SDK adalah:
 
-1. `patient + encounter`
+1. `encounter`
+2. `patient + encounter`
 
 ```ts
 const result = await client.questionnaireResponse.search({
@@ -67,7 +68,7 @@ const updated = await client.questionnaireResponse.patch({
 
 ## Catatan Validasi
 
-- `search` mengikuti mode yang terdokumentasi SATUSEHAT: `patient + encounter`
+- `search` mengikuti mode yang terdokumentasi SATUSEHAT: `encounter`, atau `patient + encounter`
 - `encounter` pada query divalidasi sebagai UUID
 - setiap `answer` harus memiliki minimal satu `value[x]`
 - `status` adalah field wajib untuk payload create/update

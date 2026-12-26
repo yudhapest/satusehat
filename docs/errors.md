@@ -55,6 +55,10 @@ try {
 }
 ```
 
+### `SatuSehatBuilderError`
+
+Dipakai saat builder belum punya bagian yang dibutuhkan, misalnya `createEncounterDiagnosis({})` tanpa `conditionId` atau `conditionReference`. Pesan error menyebutkan bagian yang harus diisi.
+
 ### `SatuSehatApiError`
 
 Dipakai saat API mengembalikan status non-2xx.
@@ -80,6 +84,11 @@ try {
   }
 }
 ```
+
+## Respons yang tidak sesuai schema
+
+Bila SATUSEHAT menjawab sukses tetapi isinya tidak sesuai schema, `SatuSehatValidationError.response` berisi
+jawaban aslinya. Setelah `create`, data sudah tersimpan: ambil id dari sana dan jangan kirim ulang.
 
 ## Catatan Retry `401`
 

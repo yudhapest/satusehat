@@ -154,33 +154,73 @@ Variable utama:
 
 Saat ini resource yang sudah tersedia:
 
+- `account`
 - `allergyIntolerance`
+- `appointment`
+- `appointmentResponse`
+- `billingStatus`
+- `biologicallyDerivedProduct`
+- `bodyStructure`
 - `carePlan`
+- `chargeItem`
+- `chargeItemDefinition`
+- `chargeItemResponse`
+- `claim`
+- `claimResponse`
 - `clinicalImpression`
+- `communication`
+- `communicationRequest`
 - `composition`
 - `condition`
-- `dicomRouter`
+- `consent`
+- `coverage`
+- `coverageEligibilityRequest`
+- `coverageEligibilityResponse`
+- `device`
+- `deviceDispense`
+- `deviceRequest`
+- `deviceUseStatement`
 - `diagnosticReport`
+- `dicomRouter`
+- `documentReference`
 - `encounter`
 - `episodeOfCare`
 - `familyMemberHistory`
+- `goal`
+- `healthcareService`
 - `imagingStudy`
 - `immunization`
-- `medicationAdministration`
-- `observation`
-- `nutritionOrder`
-- `procedure`
-- `medication`
-- `medicationRequest`
-- `serviceRequest`
-- `specimen`
-- `patient`
-- `organization`
+- `invoice`
 - `location`
+- `medication`
+- `medicationAdministration`
+- `medicationDispense`
+- `medicationRequest`
+- `medicationStatement`
+- `nutritionOrder`
+- `observation`
+- `organization`
+- `patient`
+- `paymentNotice`
+- `paymentReconciliation`
 - `practitioner`
 - `practitionerRole`
+- `procedure`
+- `provenance`
+- `purificationDecision`
 - `questionnaireResponse`
+- `relatedPerson`
 - `riskAssessment`
+- `serviceRequest`
+- `slot`
+- `specimen`
+- `substance`
+- `supplyDelivery`
+- `supplyRequest`
+- `task`
+- `visionPrescription`
+
+Di luar resource, `client.transaction(...)` mengirim beberapa resource sekaligus.
 
 ## Token Handling
 
@@ -241,9 +281,12 @@ Script ini **membuat data** di sandbox atas nama organisasi di `SATUSEHAT_ORGANI
 
 - [Getting Started](./docs/getting-started.md)
 - [Authentication](./docs/authentication.md)
+- [Pemakaian di Production](./docs/production.md)
 - [Errors](./docs/errors.md)
 - [AllergyIntolerance](./docs/resources/allergy-intolerance.md)
 - [CarePlan](./docs/resources/care-plan.md)
+- [Alat Kesehatan & Stok](./docs/resources/alat-kesehatan.md)
+- [Goal](./docs/resources/goal.md)
 - [ClinicalImpression](./docs/resources/clinical-impression.md)
 - [Composition](./docs/resources/composition.md)
 - [Condition](./docs/resources/condition.md)
@@ -265,6 +308,8 @@ Script ini **membuat data** di sandbox atas nama organisasi di `SATUSEHAT_ORGANI
 - [Encounter -> MedicationRequest Builder](./docs/helpers/encounter-medication-request-builder.md)
 - [Encounter -> Procedure Builder](./docs/helpers/encounter-procedure-builder.md)
 - [Patient](./docs/resources/patient.md)
+- [Klaim, Rujukan, Dokumen, dan Lainnya](./docs/resources/klaim-rujukan-dan-lainnya.md)
+- [Transaction Bundle dan `$everything`](./docs/resources/bundle.md)
 - [Encounter](./docs/resources/encounter.md)
 - [Procedure](./docs/resources/procedure.md)
 - [Observation](./docs/resources/observation.md)
@@ -272,18 +317,21 @@ Script ini **membuat data** di sandbox atas nama organisasi di `SATUSEHAT_ORGANI
 - [NutritionOrder](./docs/resources/nutrition-order.md)
 - [Medication](./docs/resources/medication.md)
 - [MedicationRequest](./docs/resources/medication-request.md)
+- [MedicationDispense](./docs/resources/medication-dispense.md)
+- [MedicationStatement](./docs/resources/medication-statement.md)
 - [ServiceRequest](./docs/resources/service-request.md)
 - [Specimen](./docs/resources/specimen.md)
 - [ServiceRequest -> Specimen -> Observation Builder](./docs/helpers/service-request-specimen-observation-builder.md)
 - [ServiceRequest -> ImagingStudy -> DiagnosticReport Builder](./docs/helpers/service-request-imaging-study-diagnostic-report-builder.md)
 - [Chest X-Ray Study Builder](./docs/helpers/chest-xray-study-builder.md)
 - [Laboratory Panel Builder](./docs/helpers/laboratory-panel-builder.md)
-- [CBC Panel Builder](./docs/helpers/cbc-panel-builder.md)
+- [Complete Blood Count Panel Builder](./docs/helpers/complete-blood-count-panel-builder.md)
 - [Risk Assessment Builder](./docs/helpers/risk-assessment-builder.md)
 - [Organization](./docs/resources/organization.md)
 - [Location](./docs/resources/location.md)
 - [Practitioner](./docs/resources/practitioner.md)
 - [PractitionerRole](./docs/resources/practitioner-role.md)
+- [Arsitektur](./docs/architecture.md)
 - [Planning](./docs/planning.md)
 
 ## DICOM Router

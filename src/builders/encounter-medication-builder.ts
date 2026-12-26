@@ -1,24 +1,24 @@
-import { ReferenceSchema } from "../schemas/common";
-import { MedicationCreateSchema } from "../schemas/medication";
-import type { Reference } from "../schemas/common";
-import type {
-  MedicationBatch,
-  MedicationCreateInput,
-  MedicationIdentifier,
-  MedicationIngredient,
-  MedicationRatio,
-  MedicationStatus,
-  MedicationTypeExtension,
+import { SatuSehatBuilderError } from "../core/errors";
+import { type Reference, ReferenceSchema } from "../schemas/data-types";
+import {
+  type MedicationBatch,
+  type MedicationCreateInput,
+  MedicationCreateSchema,
+  type MedicationIdentifier,
+  type MedicationIngredient,
+  type MedicationRatio,
+  type MedicationStatus,
+  type MedicationTypeExtension,
 } from "../schemas/medication";
 
 const MEDICATION_TYPE_EXTENSION_URL =
   "https://fhir.kemkes.go.id/r4/StructureDefinition/MedicationType";
 
-type MedicationMutableInput = Partial<Omit<MedicationCreateInput, "resourceType" | "extension">>;
+type MedicationOverrides = Partial<Omit<MedicationCreateInput, "resourceType" | "extension">>;
 type MedicationCodeableConcept = NonNullable<MedicationCreateInput["code"]>;
 
 export interface EncounterMedicationBuilderInput {
-  medication: Pick<MedicationCreateInput, "extension"> & MedicationMutableInput;
+  medication: Pick<MedicationCreateInput, "extension"> & MedicationOverrides;
 }
 
 export interface EncounterMedicationReferenceBuildInput {
@@ -37,7 +37,7 @@ export class EncounterMedicationBuilder {
     });
   }
 
-  public mergeMedication(input: MedicationMutableInput): this {
+  public merge(input: MedicationOverrides): this {
     this.medicationDraft = MedicationCreateSchema.parse({
       ...this.medicationDraft,
       ...input,
@@ -60,9 +60,7 @@ export class EncounterMedicationBuilder {
     return this;
   }
 
-  public setManufacturer(
-    manufacturer: NonNullable<MedicationCreateInput["manufacturer"]>,
-  ): this {
+  public setManufacturer(manufacturer: NonNullable<MedicationCreateInput["manufacturer"]>): this {
     this.medicationDraft.manufacturer = manufacturer;
     return this;
   }
@@ -104,19 +102,27 @@ export class EncounterMedicationBuilder {
     return this;
   }
 
-  public buildMedication(): MedicationCreateInput {
+  public build(): MedicationCreateInput {
     return MedicationCreateSchema.parse(this.medicationDraft);
   }
 
-  public buildMedicationReference(
-    links: EncounterMedicationReferenceBuildInput = {},
-  ): Reference {
+  /** @deprecated Use `merge()`. */
+  public mergeMedication(input: MedicationOverrides): this {
+    return this.merge(input);
+  }
+
+  /** @deprecated Use `build()`. */
+  public buildMedication(): MedicationCreateInput {
+    return this.build();
+  }
+
+  public buildMedicationReference(links: EncounterMedicationReferenceBuildInput = {}): Reference {
     if (links.medicationReference) {
       return ReferenceSchema.parse(links.medicationReference);
     }
 
     if (!links.medicationId) {
-      throw new Error(
+      throw new SatuSehatBuilderError(
         "Medication link is required. Provide medicationId or medicationReference before building Medication reference.",
       );
     }

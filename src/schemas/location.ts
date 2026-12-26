@@ -1,15 +1,18 @@
 import { z } from "zod";
 
+import { createSearchBundleSchema } from "./bundle";
 import {
   AddressSchema,
   CodeableConceptSchema,
   CodingSchema,
   ContactPointSchema,
-  createSearchBundleSchema,
   IdentifierSchema,
   MetaSchema,
   ReferenceSchema,
-} from "./common";
+} from "./data-types";
+import type { ReplacePatchInput, ReplacePatchOperation } from "./patch";
+import { createOfficialIdentifiersSchema, RESOURCE_FIELDS } from "./resource";
+import { COMMON_SEARCH_PARAMS } from "./search-params";
 
 export const LocationIdentifierSchema = IdentifierSchema.extend({
   system: z
@@ -30,8 +33,10 @@ export const LocationTypeSchema = CodeableConceptSchema.extend({
     .array(
       z.object({
         system: z.string().min(1),
+        version: z.string().optional(),
         code: z.string().min(1),
         display: z.string().optional(),
+        userSelected: z.boolean().optional(),
       }),
     )
     .min(1),
@@ -42,8 +47,10 @@ export const LocationPhysicalTypeSchema = CodeableConceptSchema.extend({
     .array(
       z.object({
         system: z.string().min(1),
+        version: z.string().optional(),
         code: z.string().min(1),
         display: z.string().optional(),
+        userSelected: z.boolean().optional(),
       }),
     )
     .min(1),
@@ -54,14 +61,6 @@ export const LocationPositionSchema = z.object({
   latitude: z.number(),
   altitude: z.number().optional(),
 });
-
-export const LocationPatchOperationSchema = z.object({
-  op: z.literal("replace"),
-  path: z.string().min(1),
-  value: z.unknown(),
-});
-
-export const LocationPatchSchema = z.array(LocationPatchOperationSchema).min(1);
 
 export const LocationHoursOfOperationSchema = z.object({
   daysOfWeek: z
@@ -75,6 +74,7 @@ export const LocationHoursOfOperationSchema = z.object({
 
 export const LocationSearchParamsSchema = z
   .object({
+    ...COMMON_SEARCH_PARAMS,
     identifier: z
       .string()
       .regex(
@@ -99,7 +99,8 @@ export const LocationSearchParamsSchema = z
 
 export const LocationBaseSchema = z.object({
   resourceType: z.literal("Location"),
-  identifier: z.array(LocationIdentifierSchema).min(1),
+  ...RESOURCE_FIELDS,
+  identifier: createOfficialIdentifiersSchema(LocationIdentifierSchema).min(1),
   status: LocationStatusSchema,
   operationalStatus: CodingSchema.optional(),
   name: z.string().min(1),
@@ -123,10 +124,9 @@ export const LocationCreateSchema = LocationBaseSchema;
 export const LocationSchema = LocationBaseSchema.extend({
   id: z.string().min(1),
   meta: MetaSchema.optional(),
-});
-
-export const LocationUpdateParamsSchema = z.object({
-  id: z.string().min(1),
+  identifier: z.array(IdentifierSchema).optional(),
+  status: LocationStatusSchema.optional(),
+  physicalType: CodeableConceptSchema.optional(),
 });
 
 export const LocationBundleSchema = createSearchBundleSchema(LocationSchema);
@@ -138,8 +138,8 @@ export type LocationType = z.infer<typeof LocationTypeSchema>;
 export type LocationPhysicalType = z.infer<typeof LocationPhysicalTypeSchema>;
 export type LocationPosition = z.infer<typeof LocationPositionSchema>;
 export type LocationHoursOfOperation = z.infer<typeof LocationHoursOfOperationSchema>;
-export type LocationPatchOperation = z.infer<typeof LocationPatchOperationSchema>;
-export type LocationPatchInput = z.infer<typeof LocationPatchSchema>;
+export type LocationPatchOperation = ReplacePatchOperation;
+export type LocationPatchInput = ReplacePatchInput;
 export type Location = z.infer<typeof LocationSchema>;
 export type LocationCreateInput = z.infer<typeof LocationCreateSchema>;
 export type LocationSearchParams = z.infer<typeof LocationSearchParamsSchema>;

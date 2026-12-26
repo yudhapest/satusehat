@@ -1,11 +1,12 @@
-import { ConditionCreateSchema } from "../schemas/condition";
-import { EncounterDiagnosisSchema } from "../schemas/encounter";
-import type { Reference } from "../schemas/common";
-import type {
-  ConditionCreateInput,
-  ConditionNote,
+import { SatuSehatBuilderError } from "../core/errors";
+import {
+  type ConditionCreateInput,
+  ConditionCreateSchema,
+  type ConditionNote,
 } from "../schemas/condition";
-import type { EncounterDiagnosis } from "../schemas/encounter";
+import type { Reference } from "../schemas/data-types";
+import { type EncounterDiagnosis, EncounterDiagnosisSchema } from "../schemas/encounter";
+import type { ResourceOverrides } from "./resource-overrides";
 
 const DEFAULT_CONDITION_CATEGORY = {
   coding: [
@@ -27,14 +28,10 @@ const DEFAULT_ENCOUNTER_DIAGNOSIS_USE = {
   ],
 } satisfies EncounterDiagnosis["use"];
 
-type ConditionMutableInput = Partial<
-  Omit<ConditionCreateInput, "resourceType" | "subject" | "encounter">
->;
-
 export interface EncounterConditionBuilderInput {
   subject: Reference;
   encounter: Reference;
-  condition: Pick<ConditionCreateInput, "code"> & ConditionMutableInput;
+  condition: Pick<ConditionCreateInput, "code"> & ResourceOverrides<ConditionCreateInput>;
 }
 
 export interface EncounterDiagnosisBuildLinks {
@@ -44,9 +41,7 @@ export interface EncounterDiagnosisBuildLinks {
   rank?: number;
 }
 
-export function createEncounterDiagnosis(
-  links: EncounterDiagnosisBuildLinks,
-): EncounterDiagnosis {
+export function createEncounterDiagnosis(links: EncounterDiagnosisBuildLinks): EncounterDiagnosis {
   return EncounterDiagnosisSchema.parse({
     condition: resolveConditionReference(links),
     use: links.use ?? DEFAULT_ENCOUNTER_DIAGNOSIS_USE,
@@ -75,7 +70,7 @@ export class EncounterConditionBuilder {
     return this;
   }
 
-  public mergeCondition(input: ConditionMutableInput): this {
+  public merge(input: ResourceOverrides<ConditionCreateInput>): this {
     this.conditionDraft = ConditionCreateSchema.parse({
       ...this.conditionDraft,
       ...input,
@@ -93,8 +88,18 @@ export class EncounterConditionBuilder {
     return this;
   }
 
-  public buildCondition(): ConditionCreateInput {
+  public build(): ConditionCreateInput {
     return ConditionCreateSchema.parse(this.conditionDraft);
+  }
+
+  /** @deprecated Use `merge()`. */
+  public mergeCondition(input: ResourceOverrides<ConditionCreateInput>): this {
+    return this.merge(input);
+  }
+
+  /** @deprecated Use `build()`. */
+  public buildCondition(): ConditionCreateInput {
+    return this.build();
   }
 
   public buildEncounterDiagnosis(links: EncounterDiagnosisBuildLinks = {}): EncounterDiagnosis {
@@ -131,7 +136,7 @@ function resolveConditionReference(links: EncounterDiagnosisBuildLinks): Referen
     };
   }
 
-  throw new Error(
+  throw new SatuSehatBuilderError(
     "Condition link is required. Provide conditionId or conditionReference before building Encounter diagnosis.",
   );
 }

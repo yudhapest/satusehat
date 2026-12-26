@@ -1,51 +1,38 @@
-import { z } from "zod";
-
-import { type Transport } from "../client/transport";
 import { SatuSehatValidationError } from "../core/errors";
+import type { Transport } from "../http/transport";
 import {
+  type NutritionOrder,
   NutritionOrderBundleSchema,
+  type NutritionOrderCreateInput,
   NutritionOrderCreateSchema,
   NutritionOrderNormalizedSearchParamsSchema,
-  NutritionOrderPatchSchema,
   NutritionOrderSchema,
+  type NutritionOrderSearchParams,
   NutritionOrderSearchParamsSchema,
-  NutritionOrderUpdateParamsSchema,
+  type NutritionOrderSearchResponse,
 } from "../schemas/nutrition-order";
-import type {
+import { type ResourceClient, createResourceClient } from "./resource-client";
+
+export type NutritionOrderClient = ResourceClient<
   NutritionOrderCreateInput,
-  NutritionOrderPatchInput,
+  NutritionOrder,
   NutritionOrderSearchParams,
-} from "../schemas/nutrition-order";
+  NutritionOrderSearchResponse
+>;
 
-const NutritionOrderIdParamsSchema = z.object({
-  id: z.string().min(1),
-});
+export function createNutritionOrderClient(transport: Transport): NutritionOrderClient {
+  const client = createResourceClient(transport, {
+    resourceType: "NutritionOrder",
+    createSchema: NutritionOrderCreateSchema,
+    resourceSchema: NutritionOrderSchema,
+    bundleSchema: NutritionOrderBundleSchema,
+    searchParamsSchema: NutritionOrderNormalizedSearchParamsSchema,
+  });
 
-export function createNutritionOrderClient(transport: Transport) {
   return {
-    create(input: NutritionOrderCreateInput, signal?: AbortSignal) {
-      return transport.request({
-        method: "POST",
-        path: "/NutritionOrder",
-        body: input,
-        bodySchema: NutritionOrderCreateSchema,
-        responseSchema: NutritionOrderSchema,
-        ...(signal ? { signal } : {}),
-      });
-    },
+    ...client,
 
-    getById(input: { id: string; signal?: AbortSignal }) {
-      const parsed = NutritionOrderIdParamsSchema.parse({ id: input.id });
-
-      return transport.request({
-        method: "GET",
-        path: `/NutritionOrder/${parsed.id}`,
-        responseSchema: NutritionOrderSchema,
-        ...(input.signal ? { signal: input.signal } : {}),
-      });
-    },
-
-    search(input: NutritionOrderSearchParams, signal?: AbortSignal) {
+    async search(input, signal) {
       const query = NutritionOrderSearchParamsSchema.safeParse(input);
 
       if (!query.success) {
@@ -55,55 +42,14 @@ export function createNutritionOrderClient(transport: Transport) {
         );
       }
 
-      const normalizedQuery = query.data.patient
-        ? {
-            patient: query.data.patient,
-            ...(query.data.encounter ? { encounter: query.data.encounter } : {}),
-          }
-        : query.data.subject
-          ? {
-              patient: query.data.subject,
-              ...(query.data.encounter ? { encounter: query.data.encounter } : {}),
-            }
-          : {
-              ...(query.data.encounter ? { encounter: query.data.encounter } : {}),
-            };
+      // "subject" is an alias of the documented "patient" parameter.
+      const { subject, ...params } = query.data;
+      const value = params.patient ?? subject;
 
-      return transport.request({
-        method: "GET",
-        path: "/NutritionOrder",
-        query: normalizedQuery,
-        querySchema: NutritionOrderNormalizedSearchParamsSchema,
-        responseSchema: NutritionOrderBundleSchema,
-        ...(signal ? { signal } : {}),
-      });
-    },
-
-    patch(input: { id: string; body: NutritionOrderPatchInput; signal?: AbortSignal }) {
-      const params = NutritionOrderUpdateParamsSchema.parse({ id: input.id });
-
-      return transport.request({
-        method: "PATCH",
-        path: `/NutritionOrder/${params.id}`,
-        body: input.body,
-        bodySchema: NutritionOrderPatchSchema,
-        responseSchema: NutritionOrderSchema,
-        ...(input.signal ? { signal: input.signal } : {}),
-      });
-    },
-
-    update(input: { id: string; body: NutritionOrderCreateInput; signal?: AbortSignal }) {
-      const params = NutritionOrderUpdateParamsSchema.parse({ id: input.id });
-
-      return transport.request({
-        method: "PUT",
-        path: `/NutritionOrder/${params.id}`,
-        body: input.body,
-        bodySchema: NutritionOrderCreateSchema,
-        resourceId: params.id,
-        responseSchema: NutritionOrderSchema,
-        ...(input.signal ? { signal: input.signal } : {}),
-      });
+      return client.search(
+        { ...params, ...(value ? { patient: value } : {}) } as Parameters<typeof client.search>[0],
+        signal,
+      );
     },
   };
 }

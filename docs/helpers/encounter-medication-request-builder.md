@@ -140,7 +140,7 @@ const medicationRequestBuilder = createEncounterMedicationRequestBuilder({
   });
 
 const medicationRequest = await client.medicationRequest.create(
-  medicationRequestBuilder.buildMedicationRequest(),
+  medicationRequestBuilder.build(),
 );
 ```
 
@@ -148,7 +148,7 @@ const medicationRequest = await client.medicationRequest.create(
 
 - `setSubject(reference)`
 - `setEncounter(reference)`
-- `mergeMedicationRequest(partialMedicationRequest)`
+- `merge(partialMedicationRequest)`
 - `addIdentifier(identifier)`
 - `addBasedOn(reference)`
 - `addCategory(codeableConcept)`
@@ -170,10 +170,10 @@ const medicationRequest = await client.medicationRequest.create(
 - `setRecorder(reference)`
 - `setDispenseRequest(dispenseRequest)`
 - `setSubstitution(substitution)`
-- `buildMedicationRequest()`
+- `build()`
 
 ## Catatan
 
-- `buildMedicationRequest()` selalu menghasilkan payload `MedicationRequest` yang valid terhadap schema SDK.
-- Helper ini tidak melakukan create ke API secara otomatis; gunakan hasil `buildMedicationRequest()` bersama `client.medicationRequest.create(...)`.
+- `build()` selalu menghasilkan payload `MedicationRequest` yang valid terhadap schema SDK.
+- Helper ini tidak melakukan create ke API secara otomatis; gunakan hasil `build()` bersama `client.medicationRequest.create(...)`.
 - Karena `subject` dan `encounter` di-set dari konteks workflow, helper ini cocok dipakai setelah `Encounter` berhasil dibuat dan aplikasi ingin melanjutkan ke resep atau order terapi.

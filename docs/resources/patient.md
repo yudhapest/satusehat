@@ -4,8 +4,45 @@
 
 Resource `patient` saat ini mendukung:
 
+- `create`
 - `getById`
 - `search`
+- `patch`
+- `everything`: lihat [Transaction Bundle dan `$everything`](./bundle.md)
+
+Semua elemen pasien, misalnya `address`, `telecom`, dan `communication`, ikut terbaca.
+
+## Create
+
+Wajib: `identifier`, `name`, dan salah satu dari `multipleBirthInteger` atau `multipleBirthBoolean`. Bayi baru
+lahir tanpa NIK memakai NIK ibu:
+
+```ts
+const patient = await client.patient.create({
+  resourceType: "Patient",
+  identifier: [
+    { use: "official", system: "https://fhir.kemkes.go.id/id/nik-ibu", value: "################" },
+  ],
+  name: [{ use: "official", text: "By Ny Contoh" }],
+  gender: "male",
+  birthDate: "2026-12-01",
+  multipleBirthInteger: 0,
+});
+```
+
+## Patch
+
+Operasi `test`, `add`, dan `replace` diterima, seperti di contoh resmi:
+
+```ts
+await client.patient.patch({
+  id: "P01234567890",
+  body: [
+    { op: "test", path: "/name", value: [{ use: "official", text: "John Smith" }] },
+    { op: "add", path: "/address/1", value: { use: "temp", city: "Jakarta" } },
+  ],
+});
+```
 
 ## Get By ID
 

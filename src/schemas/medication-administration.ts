@@ -1,13 +1,17 @@
 import { z } from "zod";
 
+import { createSearchBundleSchema } from "./bundle";
 import {
   CodeableConceptSchema,
-  createSearchBundleSchema,
   IdentifierSchema,
   MetaSchema,
   PeriodSchema,
+  QuantityComparatorSchema,
   ReferenceSchema,
-} from "./common";
+} from "./data-types";
+import type { ReplacePatchInput, ReplacePatchOperation } from "./patch";
+import { RESOURCE_FIELDS } from "./resource";
+import { COMMON_SEARCH_PARAMS } from "./search-params";
 
 export const MedicationAdministrationIdentifierSchema = IdentifierSchema.extend({
   value: z.string().min(1),
@@ -25,6 +29,7 @@ export const MedicationAdministrationStatusSchema = z.enum([
 
 export const MedicationAdministrationQuantitySchema = z.object({
   value: z.union([z.number(), z.string()]),
+  comparator: QuantityComparatorSchema.optional(),
   unit: z.string().optional(),
   system: z.string().optional(),
   code: z.string().optional(),
@@ -57,18 +62,9 @@ export const MedicationAdministrationDosageSchema = z.object({
   rateQuantity: MedicationAdministrationQuantitySchema.optional(),
 });
 
-export const MedicationAdministrationPatchOperationSchema = z.object({
-  op: z.literal("replace"),
-  path: z.string().min(1),
-  value: z.unknown(),
-});
-
-export const MedicationAdministrationPatchSchema = z
-  .array(MedicationAdministrationPatchOperationSchema)
-  .min(1);
-
 export const MedicationAdministrationSearchParamsSchema = z
   .object({
+    ...COMMON_SEARCH_PARAMS,
     subject: z.string().min(1).optional(),
     context: z.guid().optional(),
   })
@@ -79,14 +75,14 @@ export const MedicationAdministrationSearchParamsSchema = z
 
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
-      message:
-        "Use at least one MedicationAdministration search parameter: subject or context",
+      message: "Use at least one MedicationAdministration search parameter: subject or context",
       path: ["subject"],
     });
   });
 
 const MedicationAdministrationBaseObjectSchema = z.object({
   resourceType: z.literal("MedicationAdministration"),
+  ...RESOURCE_FIELDS,
   identifier: z.array(MedicationAdministrationIdentifierSchema).optional(),
   instantiates: z.array(z.string().min(1)).optional(),
   partOf: z.array(ReferenceSchema).optional(),
@@ -141,8 +137,7 @@ function validateMedicationAdministrationInvariants(
   if (!hasEffectiveDateTime && !hasEffectivePeriod) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
-      message:
-        "MedicationAdministration requires either effectiveDateTime or effectivePeriod",
+      message: "MedicationAdministration requires either effectiveDateTime or effectivePeriod",
       path: ["effectiveDateTime"],
     });
   }
@@ -150,56 +145,39 @@ function validateMedicationAdministrationInvariants(
   if (hasEffectiveDateTime && hasEffectivePeriod) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
-      message:
-        "MedicationAdministration accepts only one of effectiveDateTime or effectivePeriod",
+      message: "MedicationAdministration accepts only one of effectiveDateTime or effectivePeriod",
       path: ["effectivePeriod"],
     });
   }
 }
 
 export const MedicationAdministrationCreateSchema =
-  MedicationAdministrationBaseObjectSchema.superRefine(
-    validateMedicationAdministrationInvariants,
-  );
+  MedicationAdministrationBaseObjectSchema.superRefine(validateMedicationAdministrationInvariants);
 
 export const MedicationAdministrationSchema = MedicationAdministrationBaseObjectSchema.extend({
   id: z.string().min(1),
   meta: MetaSchema.optional(),
 }).superRefine(validateMedicationAdministrationInvariants);
 
-export const MedicationAdministrationUpdateParamsSchema = z.object({
-  id: z.string().min(1),
-});
-
-export const MedicationAdministrationBundleSchema = createSearchBundleSchema(MedicationAdministrationSchema);
+export const MedicationAdministrationBundleSchema = createSearchBundleSchema(
+  MedicationAdministrationSchema,
+);
 
 export type MedicationAdministrationIdentifier = z.infer<
   typeof MedicationAdministrationIdentifierSchema
 >;
-export type MedicationAdministrationStatus = z.infer<
-  typeof MedicationAdministrationStatusSchema
->;
+export type MedicationAdministrationStatus = z.infer<typeof MedicationAdministrationStatusSchema>;
 export type MedicationAdministrationQuantity = z.infer<
   typeof MedicationAdministrationQuantitySchema
 >;
-export type MedicationAdministrationRatio = z.infer<
-  typeof MedicationAdministrationRatioSchema
->;
+export type MedicationAdministrationRatio = z.infer<typeof MedicationAdministrationRatioSchema>;
 export type MedicationAdministrationPerformer = z.infer<
   typeof MedicationAdministrationPerformerSchema
 >;
-export type MedicationAdministrationNote = z.infer<
-  typeof MedicationAdministrationNoteSchema
->;
-export type MedicationAdministrationDosage = z.infer<
-  typeof MedicationAdministrationDosageSchema
->;
-export type MedicationAdministrationPatchOperation = z.infer<
-  typeof MedicationAdministrationPatchOperationSchema
->;
-export type MedicationAdministrationPatchInput = z.infer<
-  typeof MedicationAdministrationPatchSchema
->;
+export type MedicationAdministrationNote = z.infer<typeof MedicationAdministrationNoteSchema>;
+export type MedicationAdministrationDosage = z.infer<typeof MedicationAdministrationDosageSchema>;
+export type MedicationAdministrationPatchOperation = ReplacePatchOperation;
+export type MedicationAdministrationPatchInput = ReplacePatchInput;
 export type MedicationAdministration = z.infer<typeof MedicationAdministrationSchema>;
 export type MedicationAdministrationCreateInput = z.infer<
   typeof MedicationAdministrationCreateSchema

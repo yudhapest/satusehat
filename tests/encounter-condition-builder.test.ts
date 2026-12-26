@@ -1,12 +1,12 @@
 import { describe, test } from "node:test";
 
+import type { EncounterCreateInput } from "../src";
 import {
-  createEncounterDiagnosis,
   createEmergencyEncounterHistory,
   createEncounterBuilder,
   createEncounterConditionBuilder,
+  createEncounterDiagnosis,
 } from "../src";
-import type { EncounterCreateInput } from "../src";
 import { createEncounterFixture } from "./fixtures/encounter";
 import { expect } from "./helpers/expect";
 
@@ -91,7 +91,7 @@ describe("encounter -> condition builder", () => {
       text: "Diagnosis kerja awal di IGD.",
     });
 
-    const condition = builder.buildCondition();
+    const condition = builder.build();
 
     expect(condition.resourceType).toBe("Condition");
     expect(condition.subject.reference).toBe("Patient/100000030009");
@@ -126,7 +126,7 @@ describe("encounter -> condition builder", () => {
       .setEncounter({
         reference: "Encounter/new",
       })
-      .mergeCondition({
+      .merge({
         verificationStatus: {
           coding: [
             {
@@ -138,7 +138,7 @@ describe("encounter -> condition builder", () => {
         },
       });
 
-    const condition = builder.buildCondition();
+    const condition = builder.build();
     const diagnosis = builder.buildEncounterDiagnosis({
       conditionId: "cond-1",
     });
@@ -195,7 +195,7 @@ describe("encounter -> condition builder", () => {
       },
     });
 
-    const condition = conditionBuilder.buildCondition();
+    const condition = conditionBuilder.build();
     const diagnosis = conditionBuilder.buildEncounterDiagnosis({
       conditionReference: {
         reference: "Condition/cond-explicit",

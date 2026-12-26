@@ -1,16 +1,17 @@
 import { z } from "zod";
 
+import { createSearchBundleSchema } from "./bundle";
 import {
   AddressSchema,
   AttachmentSchema,
   CodeableConceptSchema,
-  createSearchBundleSchema,
   HumanNameSchema,
   IdentifierSchema,
   MetaSchema,
   PeriodSchema,
   ReferenceSchema,
-} from "./common";
+} from "./data-types";
+import { COMMON_SEARCH_PARAMS } from "./search-params";
 
 export const PractitionerIdentifierSchema = IdentifierSchema;
 
@@ -27,13 +28,15 @@ export const PractitionerSchema = z.object({
   active: z.boolean().optional(),
   identifier: z.array(PractitionerIdentifierSchema).optional(),
   name: z.array(HumanNameSchema).optional(),
-  telecom: z.array(
-    z.object({
-      system: z.enum(["phone", "fax", "email", "pager", "url", "sms", "other"]).optional(),
-      value: z.string().optional(),
-      use: z.enum(["home", "work", "temp", "old", "mobile"]).optional(),
-    }),
-  ).optional(),
+  telecom: z
+    .array(
+      z.object({
+        system: z.enum(["phone", "fax", "email", "pager", "url", "sms", "other"]).optional(),
+        value: z.string().optional(),
+        use: z.enum(["home", "work", "temp", "old", "mobile"]).optional(),
+      }),
+    )
+    .optional(),
   address: z.array(AddressSchema).optional(),
   gender: z.enum(["male", "female", "other", "unknown"]).optional(),
   birthDate: z.string().optional(),
@@ -45,9 +48,13 @@ export const PractitionerSchema = z.object({
 
 export const PractitionerSearchParamsSchema = z
   .object({
+    ...COMMON_SEARCH_PARAMS,
     identifier: z
       .string()
-      .regex(/^https:\/\/fhir\.kemkes\.go\.id\/id\/nik\|.+$/, "Invalid SATUSEHAT practitioner identifier format")
+      .regex(
+        /^https:\/\/fhir\.kemkes\.go\.id\/id\/nik\|.+$/,
+        "Invalid SATUSEHAT practitioner identifier format",
+      )
       .optional(),
     name: z.string().min(1).optional(),
     birthdate: z
@@ -66,8 +73,7 @@ export const PractitionerSearchParamsSchema = z
 
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
-      message:
-        "Use one SATUSEHAT practitioner search mode: identifier or name+birthdate+gender",
+      message: "Use one SATUSEHAT practitioner search mode: identifier or name+birthdate+gender",
       path: ["identifier"],
     });
   });

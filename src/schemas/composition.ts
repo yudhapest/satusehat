@@ -1,13 +1,17 @@
 import { z } from "zod";
 
+import { createSearchBundleSchema } from "./bundle";
 import {
   CodeableConceptSchema,
-  createSearchBundleSchema,
   IdentifierSchema,
+  LogicalReferenceSchema,
   MetaSchema,
   PeriodSchema,
   ReferenceSchema,
-} from "./common";
+} from "./data-types";
+import type { ReplacePatchInput, ReplacePatchOperation } from "./patch";
+import { RESOURCE_FIELDS } from "./resource";
+import { COMMON_SEARCH_PARAMS } from "./search-params";
 
 export const CompositionIdentifierSchema = IdentifierSchema.extend({
   system: z.string().min(1).optional(),
@@ -28,8 +32,10 @@ export const CompositionStatusSchema = z.enum([
 
 export const CompositionCodingSchema = z.object({
   system: z.string().min(1),
+  version: z.string().optional(),
   code: z.string().min(1),
   display: z.string().optional(),
+  userSelected: z.boolean().optional(),
 });
 
 export const CompositionRequiredCodeableConceptSchema = CodeableConceptSchema.extend({
@@ -46,7 +52,7 @@ export const CompositionAttesterModeSchema = z.enum([
 export const CompositionAttesterSchema = z.object({
   mode: CompositionAttesterModeSchema,
   time: z.string().optional(),
-  party: ReferenceSchema.optional(),
+  party: LogicalReferenceSchema.optional(),
 });
 
 export const CompositionRelatesToCodeSchema = z.enum([
@@ -92,11 +98,7 @@ export const CompositionNarrativeSchema = z.object({
   div: z.string().min(1),
 });
 
-export const CompositionSectionModeSchema = z.enum([
-  "working",
-  "snapshot",
-  "changes",
-]);
+export const CompositionSectionModeSchema = z.enum(["working", "snapshot", "changes"]);
 
 type CompositionSectionShape = {
   title?: string | undefined;
@@ -126,16 +128,9 @@ export const CompositionSectionSchema: z.ZodType<CompositionSectionShape> = z.la
   }),
 );
 
-export const CompositionPatchOperationSchema = z.object({
-  op: z.literal("replace"),
-  path: z.string().min(1),
-  value: z.unknown(),
-});
-
-export const CompositionPatchSchema = z.array(CompositionPatchOperationSchema).min(1);
-
 export const CompositionSearchParamsSchema = z
   .object({
+    ...COMMON_SEARCH_PARAMS,
     subject: z.string().min(1).optional(),
     encounter: z.guid().optional(),
   })
@@ -153,6 +148,7 @@ export const CompositionSearchParamsSchema = z
 
 export const CompositionBaseSchema = z.object({
   resourceType: z.literal("Composition"),
+  ...RESOURCE_FIELDS,
   identifier: CompositionIdentifierFieldSchema.optional(),
   status: CompositionStatusSchema,
   type: CompositionRequiredCodeableConceptSchema,
@@ -177,10 +173,6 @@ export const CompositionSchema = CompositionBaseSchema.extend({
   meta: MetaSchema.optional(),
 });
 
-export const CompositionUpdateParamsSchema = z.object({
-  id: z.string().min(1),
-});
-
 export const CompositionBundleSchema = createSearchBundleSchema(CompositionSchema);
 
 export type CompositionIdentifier = z.infer<typeof CompositionIdentifierSchema>;
@@ -195,8 +187,8 @@ export type CompositionNarrativeStatus = z.infer<typeof CompositionNarrativeStat
 export type CompositionNarrative = z.infer<typeof CompositionNarrativeSchema>;
 export type CompositionSectionMode = z.infer<typeof CompositionSectionModeSchema>;
 export type CompositionSection = z.infer<typeof CompositionSectionSchema>;
-export type CompositionPatchOperation = z.infer<typeof CompositionPatchOperationSchema>;
-export type CompositionPatchInput = z.infer<typeof CompositionPatchSchema>;
+export type CompositionPatchOperation = ReplacePatchOperation;
+export type CompositionPatchInput = ReplacePatchInput;
 export type Composition = z.infer<typeof CompositionSchema>;
 export type CompositionCreateInput = z.infer<typeof CompositionCreateSchema>;
 export type CompositionSearchParams = z.infer<typeof CompositionSearchParamsSchema>;

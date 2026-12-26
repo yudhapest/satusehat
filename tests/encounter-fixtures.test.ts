@@ -1,22 +1,19 @@
 import { describe, test } from "node:test";
 
 import { createEncounterLocationServiceClassExtension } from "../src";
-import { EncounterCreateSchema, EncounterSchema } from "../src/schemas/encounter";
-import {
-  createEncounterFixture,
-  encounterFixtureUseCases,
-} from "./fixtures/encounter";
+import { EncounterDraftSchema, EncounterSchema } from "../src/schemas/encounter";
+import { createEncounterFixture, encounterFixtureUseCases } from "./fixtures/encounter";
 import { expect } from "./helpers/expect";
 
 describe("encounter fixtures", () => {
   test("provide schema-valid SATUSEHAT payloads for outpatient, inpatient, and emergency use cases", () => {
     for (const useCase of encounterFixtureUseCases) {
-      const parsed = EncounterCreateSchema.parse(createEncounterFixture(useCase));
+      const parsed = EncounterDraftSchema.parse(createEncounterFixture(useCase));
 
       expect(parsed.resourceType).toBe("Encounter");
       expect(parsed.identifier.length).toBeGreaterThan(0);
       expect(parsed.statusHistory.length).toBeGreaterThan(0);
-      expect(parsed.classHistory.length).toBeGreaterThan(0);
+      expect(parsed.classHistory?.length ?? 0).toBeGreaterThan(0);
       expect(parsed.diagnosis).toBeDefined();
       if (!parsed.diagnosis) {
         throw new Error("Expected encounter fixture to include diagnosis");
@@ -39,9 +36,7 @@ describe("encounter fixtures", () => {
     const inpatient = createEncounterFixture("inpatient");
 
     expect(inpatient.hospitalization?.admitSource?.coding?.[0]?.code).toBe("emd");
-    expect(inpatient.hospitalization?.destination?.reference).toBe(
-      "Location/home-care-transition",
-    );
+    expect(inpatient.hospitalization?.destination?.reference).toBe("Location/home-care-transition");
     expect(inpatient.hospitalization?.dischargeDisposition?.coding?.[0]?.code).toBe("home");
     expect(inpatient.location[0]?.extension?.[0]).toEqual(
       createEncounterLocationServiceClassExtension({
@@ -75,7 +70,7 @@ describe("encounter fixtures", () => {
       }
     ).system = "http://example.com/admit-source";
 
-    expect(() => EncounterCreateSchema.parse(inpatient)).toThrow(
+    expect(() => EncounterDraftSchema.parse(inpatient)).toThrow(
       "http://terminology.hl7.org/CodeSystem/admit-source",
     );
   });
@@ -89,7 +84,7 @@ describe("encounter fixtures", () => {
       },
     ];
 
-    expect(() => EncounterCreateSchema.parse(inpatient)).toThrow(
+    expect(() => EncounterDraftSchema.parse(inpatient)).toThrow(
       "ServiceClass extension must contain exactly one value sub-extension",
     );
   });
@@ -103,7 +98,7 @@ describe("encounter fixtures", () => {
       },
     ];
 
-    expect(() => EncounterCreateSchema.parse(inpatient)).toThrow(
+    expect(() => EncounterDraftSchema.parse(inpatient)).toThrow(
       "https://fhir.kemkes.go.id/r4/StructureDefinition/ServiceClass",
     );
     expect(() => EncounterSchema.parse({ ...inpatient, id: "stored-encounter" })).not.toThrow();

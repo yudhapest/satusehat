@@ -1,13 +1,17 @@
 import { z } from "zod";
 
+import { createSearchBundleSchema } from "./bundle";
 import {
   CodeableConceptSchema,
-  createSearchBundleSchema,
   IdentifierSchema,
   MetaSchema,
   PeriodSchema,
+  QuantityComparatorSchema,
   ReferenceSchema,
-} from "./common";
+} from "./data-types";
+import type { ReplacePatchInput, ReplacePatchOperation } from "./patch";
+import { RESOURCE_FIELDS } from "./resource";
+import { COMMON_SEARCH_PARAMS } from "./search-params";
 
 export const FamilyMemberHistoryStatusSchema = z.enum([
   "partial",
@@ -18,8 +22,10 @@ export const FamilyMemberHistoryStatusSchema = z.enum([
 
 export const FamilyMemberHistoryCodingSchema = z.object({
   system: z.string().min(1),
+  version: z.string().optional(),
   code: z.string().min(1),
   display: z.string().optional(),
+  userSelected: z.boolean().optional(),
 });
 
 export const FamilyMemberHistoryRequiredCodeableConceptSchema = CodeableConceptSchema.extend({
@@ -28,6 +34,7 @@ export const FamilyMemberHistoryRequiredCodeableConceptSchema = CodeableConceptS
 
 export const FamilyMemberHistoryAgeSchema = z.object({
   value: z.number(),
+  comparator: QuantityComparatorSchema.optional(),
   unit: z.string().optional(),
   system: z.string().optional(),
   code: z.string().optional(),
@@ -56,23 +63,17 @@ export const FamilyMemberHistoryConditionSchema = z.object({
   note: z.array(FamilyMemberHistoryNoteSchema).optional(),
 });
 
-export const FamilyMemberHistoryPatchOperationSchema = z.object({
-  op: z.literal("replace"),
-  path: z.string().min(1),
-  value: z.unknown(),
-});
-
-export const FamilyMemberHistoryPatchSchema = z
-  .array(FamilyMemberHistoryPatchOperationSchema)
-  .min(1);
-
 export const FamilyMemberHistorySearchParamsSchema = z.object({
+  ...COMMON_SEARCH_PARAMS,
   patient: z.string().min(1),
 });
 
 export const FamilyMemberHistoryBaseSchema = z.object({
   resourceType: z.literal("FamilyMemberHistory"),
+  ...RESOURCE_FIELDS,
   identifier: z.array(IdentifierSchema).optional(),
+  instantiatesCanonical: z.array(z.string().min(1)).optional(),
+  instantiatesUri: z.array(z.string().min(1)).optional(),
   status: FamilyMemberHistoryStatusSchema,
   dataAbsentReason: CodeableConceptSchema.optional(),
   patient: ReferenceSchema,
@@ -80,9 +81,11 @@ export const FamilyMemberHistoryBaseSchema = z.object({
   name: z.string().optional(),
   relationship: FamilyMemberHistoryRequiredCodeableConceptSchema,
   sex: CodeableConceptSchema.optional(),
+  bornPeriod: PeriodSchema.optional(),
   bornDate: z.string().optional(),
   bornString: z.string().optional(),
   ageAge: FamilyMemberHistoryAgeSchema.optional(),
+  ageRange: FamilyMemberHistoryRangeSchema.optional(),
   ageString: z.string().optional(),
   estimatedAge: z.boolean().optional(),
   deceasedBoolean: z.boolean().optional(),
@@ -114,10 +117,6 @@ export const FamilyMemberHistorySchema = FamilyMemberHistoryBaseSchema.extend({
   meta: MetaSchema.optional(),
 });
 
-export const FamilyMemberHistoryUpdateParamsSchema = z.object({
-  id: z.string().min(1),
-});
-
 export const FamilyMemberHistoryBundleSchema = createSearchBundleSchema(FamilyMemberHistorySchema);
 
 export type FamilyMemberHistoryStatus = z.infer<typeof FamilyMemberHistoryStatusSchema>;
@@ -126,10 +125,8 @@ export type FamilyMemberHistoryAge = z.infer<typeof FamilyMemberHistoryAgeSchema
 export type FamilyMemberHistoryRange = z.infer<typeof FamilyMemberHistoryRangeSchema>;
 export type FamilyMemberHistoryNote = z.infer<typeof FamilyMemberHistoryNoteSchema>;
 export type FamilyMemberHistoryCondition = z.infer<typeof FamilyMemberHistoryConditionSchema>;
-export type FamilyMemberHistoryPatchOperation = z.infer<
-  typeof FamilyMemberHistoryPatchOperationSchema
->;
-export type FamilyMemberHistoryPatchInput = z.infer<typeof FamilyMemberHistoryPatchSchema>;
+export type FamilyMemberHistoryPatchOperation = ReplacePatchOperation;
+export type FamilyMemberHistoryPatchInput = ReplacePatchInput;
 export type FamilyMemberHistory = z.infer<typeof FamilyMemberHistorySchema>;
 export type FamilyMemberHistoryCreateInput = z.infer<typeof FamilyMemberHistoryCreateSchema>;
 export type FamilyMemberHistorySearchParams = z.infer<typeof FamilyMemberHistorySearchParamsSchema>;

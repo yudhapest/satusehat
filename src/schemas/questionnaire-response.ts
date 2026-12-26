@@ -1,11 +1,17 @@
 import { z } from "zod";
 
+import { createSearchBundleSchema } from "./bundle";
 import {
+  AttachmentSchema,
   CodingSchema,
-  createSearchBundleSchema,
+  IdentifierSchema,
   MetaSchema,
+  QuantityComparatorSchema,
   ReferenceSchema,
-} from "./common";
+} from "./data-types";
+import type { ReplacePatchInput, ReplacePatchOperation } from "./patch";
+import { RESOURCE_FIELDS } from "./resource";
+import { COMMON_SEARCH_PARAMS } from "./search-params";
 
 const QuestionnaireResponseAnswerValueFieldsSchema = z.object({
   valueBoolean: z.boolean().optional(),
@@ -16,17 +22,12 @@ const QuestionnaireResponseAnswerValueFieldsSchema = z.object({
   valueTime: z.string().optional(),
   valueString: z.string().optional(),
   valueUri: z.string().optional(),
-  valueAttachment: z
-    .object({
-      contentType: z.string().optional(),
-      url: z.string().optional(),
-      title: z.string().optional(),
-    })
-    .optional(),
+  valueAttachment: AttachmentSchema.optional(),
   valueCoding: CodingSchema.optional(),
   valueQuantity: z
     .object({
       value: z.number().optional(),
+      comparator: QuantityComparatorSchema.optional(),
       unit: z.string().optional(),
       system: z.string().optional(),
       code: z.string().optional(),
@@ -66,38 +67,30 @@ export const QuestionnaireResponseItemSchema: z.ZodType = z.lazy(() =>
   }),
 );
 
-export const QuestionnaireResponsePatchOperationSchema = z.object({
-  op: z.literal("replace"),
-  path: z.string().min(1),
-  value: z.unknown(),
-});
-
-export const QuestionnaireResponsePatchSchema = z
-  .array(QuestionnaireResponsePatchOperationSchema)
-  .min(1);
-
 export const QuestionnaireResponseSearchParamsSchema = z
   .object({
+    ...COMMON_SEARCH_PARAMS,
     patient: z.string().min(1).optional(),
     encounter: z.guid().optional(),
   })
   .superRefine((value, ctx) => {
-    const hasPatient = Boolean(value.patient);
-    const hasEncounter = Boolean(value.encounter);
-
-    if (hasPatient && hasEncounter) {
+    if (value.encounter) {
       return;
     }
 
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
-      message: "Use QuestionnaireResponse search mode: patient + encounter",
-      path: ["patient"],
+      message: "Use QuestionnaireResponse search mode: encounter, or patient + encounter",
+      path: ["encounter"],
     });
   });
 
 export const QuestionnaireResponseBaseSchema = z.object({
   resourceType: z.literal("QuestionnaireResponse"),
+  ...RESOURCE_FIELDS,
+  identifier: IdentifierSchema.optional(),
+  basedOn: z.array(ReferenceSchema).optional(),
+  partOf: z.array(ReferenceSchema).optional(),
   questionnaire: z.string().optional(),
   status: z.enum(["in-progress", "completed", "amended", "entered-in-error", "stopped"]),
   subject: ReferenceSchema.optional(),
@@ -115,18 +108,20 @@ export const QuestionnaireResponseSchema = QuestionnaireResponseBaseSchema.exten
   meta: MetaSchema.optional(),
 });
 
-export const QuestionnaireResponseUpdateParamsSchema = z.object({
-  id: z.string().min(1),
-});
+export const QuestionnaireResponseBundleSchema = createSearchBundleSchema(
+  QuestionnaireResponseSchema,
+);
 
-export const QuestionnaireResponseBundleSchema = createSearchBundleSchema(QuestionnaireResponseSchema);
-
-export type QuestionnaireResponseAnswerValue = z.infer<typeof QuestionnaireResponseAnswerValueSchema>;
+export type QuestionnaireResponseAnswerValue = z.infer<
+  typeof QuestionnaireResponseAnswerValueSchema
+>;
 export type QuestionnaireResponseAnswer = z.infer<typeof QuestionnaireResponseAnswerSchema>;
 export type QuestionnaireResponseItem = z.infer<typeof QuestionnaireResponseItemSchema>;
-export type QuestionnaireResponsePatchOperation = z.infer<typeof QuestionnaireResponsePatchOperationSchema>;
-export type QuestionnaireResponsePatchInput = z.infer<typeof QuestionnaireResponsePatchSchema>;
+export type QuestionnaireResponsePatchOperation = ReplacePatchOperation;
+export type QuestionnaireResponsePatchInput = ReplacePatchInput;
 export type QuestionnaireResponse = z.infer<typeof QuestionnaireResponseSchema>;
 export type QuestionnaireResponseCreateInput = z.infer<typeof QuestionnaireResponseCreateSchema>;
-export type QuestionnaireResponseSearchParams = z.infer<typeof QuestionnaireResponseSearchParamsSchema>;
+export type QuestionnaireResponseSearchParams = z.infer<
+  typeof QuestionnaireResponseSearchParamsSchema
+>;
 export type QuestionnaireResponseSearchResponse = z.infer<typeof QuestionnaireResponseBundleSchema>;

@@ -1,13 +1,17 @@
 import { z } from "zod";
 
+import { createSearchBundleSchema } from "./bundle";
 import {
   CodeableConceptSchema,
-  createSearchBundleSchema,
   IdentifierSchema,
   MetaSchema,
   PeriodSchema,
+  QuantityComparatorSchema,
   ReferenceSchema,
-} from "./common";
+} from "./data-types";
+import type { ReplacePatchInput, ReplacePatchOperation } from "./patch";
+import { createOfficialIdentifiersSchema, RESOURCE_FIELDS } from "./resource";
+import { COMMON_SEARCH_PARAMS } from "./search-params";
 
 export const ConditionIdentifierSchema = IdentifierSchema.extend({
   system: z
@@ -21,8 +25,10 @@ export const ConditionIdentifierSchema = IdentifierSchema.extend({
 
 export const ConditionCodingSchema = z.object({
   system: z.string().min(1),
+  version: z.string().optional(),
   code: z.string().min(1),
   display: z.string().optional(),
+  userSelected: z.boolean().optional(),
 });
 
 export const ConditionRequiredCodeableConceptSchema = CodeableConceptSchema.extend({
@@ -31,6 +37,7 @@ export const ConditionRequiredCodeableConceptSchema = CodeableConceptSchema.exte
 
 export const ConditionAgeSchema = z.object({
   value: z.number(),
+  comparator: QuantityComparatorSchema.optional(),
   unit: z.string().optional(),
   system: z.string().optional(),
   code: z.string().optional(),
@@ -59,18 +66,13 @@ export const ConditionNoteSchema = z.object({
   text: z.string().min(1),
 });
 
-export const ConditionPatchOperationSchema = z.object({
-  op: z.literal("replace"),
-  path: z.string().min(1),
-  value: z.unknown(),
-});
-
-export const ConditionPatchSchema = z.array(ConditionPatchOperationSchema).min(1);
-
 export const ConditionSearchParamsSchema = z
   .object({
+    ...COMMON_SEARCH_PARAMS,
     subject: z.string().min(1).optional(),
     encounter: z.guid().optional(),
+    code: z.string().min(1).optional(),
+    "clinical-status": z.string().min(1).optional(),
   })
   .superRefine((value, ctx) => {
     if (value.subject || value.encounter) {
@@ -86,7 +88,8 @@ export const ConditionSearchParamsSchema = z
 
 export const ConditionBaseSchema = z.object({
   resourceType: z.literal("Condition"),
-  identifier: z.array(ConditionIdentifierSchema).optional(),
+  ...RESOURCE_FIELDS,
+  identifier: createOfficialIdentifiersSchema(ConditionIdentifierSchema).optional(),
   clinicalStatus: ConditionRequiredCodeableConceptSchema.optional(),
   verificationStatus: ConditionRequiredCodeableConceptSchema.optional(),
   category: z.array(ConditionRequiredCodeableConceptSchema).optional(),
@@ -118,10 +121,7 @@ export const ConditionCreateSchema = ConditionBaseSchema;
 export const ConditionSchema = ConditionBaseSchema.extend({
   id: z.string().min(1),
   meta: MetaSchema.optional(),
-});
-
-export const ConditionUpdateParamsSchema = z.object({
-  id: z.string().min(1),
+  identifier: z.array(IdentifierSchema).optional(),
 });
 
 export const ConditionBundleSchema = createSearchBundleSchema(ConditionSchema);
@@ -133,8 +133,8 @@ export type ConditionRange = z.infer<typeof ConditionRangeSchema>;
 export type ConditionStage = z.infer<typeof ConditionStageSchema>;
 export type ConditionEvidence = z.infer<typeof ConditionEvidenceSchema>;
 export type ConditionNote = z.infer<typeof ConditionNoteSchema>;
-export type ConditionPatchOperation = z.infer<typeof ConditionPatchOperationSchema>;
-export type ConditionPatchInput = z.infer<typeof ConditionPatchSchema>;
+export type ConditionPatchOperation = ReplacePatchOperation;
+export type ConditionPatchInput = ReplacePatchInput;
 export type Condition = z.infer<typeof ConditionSchema>;
 export type ConditionCreateInput = z.infer<typeof ConditionCreateSchema>;
 export type ConditionSearchParams = z.infer<typeof ConditionSearchParamsSchema>;

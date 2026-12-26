@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 
-import { createSatuSehatClient, SatuSehatValidationError } from "../src";
 import type { CompositionCreateInput } from "../src";
+import { SatuSehatValidationError, createSatuSehatClient } from "../src";
 import { expect } from "./helpers/expect";
 
 const compositionIdentifier = {
@@ -168,10 +168,9 @@ describe("composition endpoint", () => {
           JSON.stringify({
             id: "1ec67403-c6f1-4d46-8611-d20875525438",
             ...(requestBody && typeof requestBody === "object" ? requestBody : {}),
-            identifier:
-              Array.isArray((requestBody as { identifier?: unknown }).identifier)
-                ? (requestBody as { identifier: unknown[] }).identifier[0]
-                : (requestBody as { identifier?: unknown }).identifier,
+            identifier: Array.isArray((requestBody as { identifier?: unknown }).identifier)
+              ? (requestBody as { identifier: unknown[] }).identifier[0]
+              : (requestBody as { identifier?: unknown }).identifier,
           }),
           {
             status: 200,

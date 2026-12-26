@@ -1,20 +1,30 @@
 import { z } from "zod";
 
 import {
+  ALLERGY_INTOLERANCE_CLINICAL_STATUSES,
+  ALLERGY_INTOLERANCE_VERIFICATION_STATUSES,
+} from "../terminology/allergy-intolerance";
+import { createSearchBundleSchema } from "./bundle";
+import {
   CodeableConceptSchema,
-  createSearchBundleSchema,
   IdentifierSchema,
   MetaSchema,
   PeriodSchema,
+  QuantityComparatorSchema,
   ReferenceSchema,
-} from "./common";
+} from "./data-types";
+import type { ReplacePatchInput, ReplacePatchOperation } from "./patch";
+import { RESOURCE_FIELDS } from "./resource";
+import { COMMON_SEARCH_PARAMS } from "./search-params";
 
 export const AllergyIntoleranceIdentifierSchema = IdentifierSchema;
 
 export const AllergyIntoleranceCodingSchema = z.object({
   system: z.string().min(1),
+  version: z.string().optional(),
   code: z.string().min(1),
   display: z.string().optional(),
+  userSelected: z.boolean().optional(),
 });
 
 export const AllergyIntoleranceRequiredCodeableConceptSchema = CodeableConceptSchema.extend({
@@ -23,6 +33,7 @@ export const AllergyIntoleranceRequiredCodeableConceptSchema = CodeableConceptSc
 
 export const AllergyIntoleranceQuantitySchema = z.object({
   value: z.number(),
+  comparator: QuantityComparatorSchema.optional(),
   unit: z.string().optional(),
   system: z.string().optional(),
   code: z.string().optional(),
@@ -57,18 +68,9 @@ export const AllergyIntoleranceReactionSchema = z.object({
   note: z.array(AllergyIntoleranceNoteSchema).optional(),
 });
 
-export const AllergyIntolerancePatchOperationSchema = z.object({
-  op: z.literal("replace"),
-  path: z.string().min(1),
-  value: z.unknown(),
-});
-
-export const AllergyIntolerancePatchSchema = z
-  .array(AllergyIntolerancePatchOperationSchema)
-  .min(1);
-
 export const AllergyIntoleranceSearchParamsSchema = z
   .object({
+    ...COMMON_SEARCH_PARAMS,
     patient: z.string().min(1).optional(),
     code: z.string().min(1).optional(),
   })
@@ -84,6 +86,7 @@ export const AllergyIntoleranceSearchParamsSchema = z
 
 export const AllergyIntoleranceBaseSchema = z.object({
   resourceType: z.literal("AllergyIntolerance"),
+  ...RESOURCE_FIELDS,
   identifier: z.array(AllergyIntoleranceIdentifierSchema).optional(),
   clinicalStatus: AllergyIntoleranceRequiredCodeableConceptSchema.optional(),
   verificationStatus: AllergyIntoleranceRequiredCodeableConceptSchema.optional(),
@@ -128,16 +131,38 @@ export const AllergyIntoleranceCreateSchema = AllergyIntoleranceBaseSchema.super
         });
       }
     });
+
+    const statuses = [
+      ["clinicalStatus", ALLERGY_INTOLERANCE_CLINICAL_STATUSES],
+      ["verificationStatus", ALLERGY_INTOLERANCE_VERIFICATION_STATUSES],
+    ] as const;
+
+    statuses.forEach(([field, table]) => {
+      const entries = Object.entries(table);
+      const isOfficial = value[field]?.coding.some((coding) =>
+        entries.some(([code, { system }]) => code === coding.code && system === coding.system),
+      );
+
+      if (value[field] && !isOfficial) {
+        ctx.addIssue({
+          code: "custom",
+          message:
+            `AllergyIntolerance.${field} must use ${entries[0]?.[1].system} with one of: ` +
+            entries.map(([code]) => code).join(", "),
+          path: [field, "coding"],
+        });
+      }
+    });
   },
 );
 
+// Text-only concepts are valid FHIR, so one of them must not fail a whole search.
 export const AllergyIntoleranceSchema = AllergyIntoleranceBaseSchema.extend({
   id: z.string().min(1),
   meta: MetaSchema.optional(),
-});
-
-export const AllergyIntoleranceUpdateParamsSchema = z.object({
-  id: z.string().min(1),
+  clinicalStatus: CodeableConceptSchema.optional(),
+  verificationStatus: CodeableConceptSchema.optional(),
+  code: CodeableConceptSchema,
 });
 
 export const AllergyIntoleranceBundleSchema = createSearchBundleSchema(AllergyIntoleranceSchema);
@@ -148,9 +173,11 @@ export type AllergyIntoleranceQuantity = z.infer<typeof AllergyIntoleranceQuanti
 export type AllergyIntoleranceRange = z.infer<typeof AllergyIntoleranceRangeSchema>;
 export type AllergyIntoleranceNote = z.infer<typeof AllergyIntoleranceNoteSchema>;
 export type AllergyIntoleranceReaction = z.infer<typeof AllergyIntoleranceReactionSchema>;
-export type AllergyIntolerancePatchOperation = z.infer<typeof AllergyIntolerancePatchOperationSchema>;
-export type AllergyIntolerancePatchInput = z.infer<typeof AllergyIntolerancePatchSchema>;
+export type AllergyIntolerancePatchOperation = ReplacePatchOperation;
+export type AllergyIntolerancePatchInput = ReplacePatchInput;
 export type AllergyIntolerance = z.infer<typeof AllergyIntoleranceSchema>;
 export type AllergyIntoleranceCreateInput = z.infer<typeof AllergyIntoleranceCreateSchema>;
+/** A new payload, or a stored allergy read with getById/search. Validated like create. */
+export type AllergyIntoleranceUpdateInput = AllergyIntoleranceCreateInput | AllergyIntolerance;
 export type AllergyIntoleranceSearchParams = z.infer<typeof AllergyIntoleranceSearchParamsSchema>;
 export type AllergyIntoleranceSearchResponse = z.infer<typeof AllergyIntoleranceBundleSchema>;

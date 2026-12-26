@@ -20,19 +20,21 @@ Dokumentasi resmi SATUSEHAT yang menjadi acuan:
 Saat ini query yang dimodelkan adalah:
 
 - `patient`
-- `encounter`
+- `vaccineCode` (bersama `patient`)
 - `date`
 - `status`
 - `identifier`
 
-Minimal salah satu query di atas harus diisi.
+Minimal salah satu dari `patient`, `date`, `status`, atau `identifier` harus diisi.
 
 ```ts
 const result = await client.immunization.search({
   patient: "100000030009",
-  encounter: "4f735a03-128b-464d-bf91-e6eacdf1c38f",
+  date: "2022-01-11",
 });
 ```
+
+`encounter` tidak diterima. Server staging mengabaikannya dan mengembalikan imunisasi pasien lain.
 
 ## Get By ID
 

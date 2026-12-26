@@ -1,13 +1,18 @@
 import { z } from "zod";
 
+import { createSearchBundleSchema } from "./bundle";
 import {
   CodeableConceptSchema,
-  createSearchBundleSchema,
   IdentifierSchema,
+  LogicalReferenceSchema,
   MetaSchema,
   PeriodSchema,
+  QuantityComparatorSchema,
   ReferenceSchema,
-} from "./common";
+} from "./data-types";
+import type { ReplacePatchInput, ReplacePatchOperation } from "./patch";
+import { createOfficialIdentifiersSchema, RESOURCE_FIELDS } from "./resource";
+import { DateParamSchema, COMMON_SEARCH_PARAMS } from "./search-params";
 
 const ServiceRequestOrderIdentifierSchema = IdentifierSchema.extend({
   system: z
@@ -60,8 +65,10 @@ export const ServiceRequestPrioritySchema = z.enum(["routine", "urgent", "asap",
 
 export const ServiceRequestCodingSchema = z.object({
   system: z.string().min(1),
+  version: z.string().optional(),
   code: z.string().min(1),
   display: z.string().optional(),
+  userSelected: z.boolean().optional(),
 });
 
 export const ServiceRequestRequiredCodeableConceptSchema = CodeableConceptSchema.extend({
@@ -70,6 +77,7 @@ export const ServiceRequestRequiredCodeableConceptSchema = CodeableConceptSchema
 
 export const ServiceRequestQuantitySchema = z.object({
   value: z.union([z.number(), z.string()]),
+  comparator: QuantityComparatorSchema.optional(),
   unit: z.string().optional(),
   system: z.string().optional(),
   code: z.string().optional(),
@@ -92,50 +100,36 @@ export const ServiceRequestNoteSchema = z.object({
   text: z.string().min(1),
 });
 
-export const ServiceRequestPatchOperationSchema = z.object({
-  op: z.literal("replace"),
-  path: z.string().min(1),
-  value: z.unknown(),
-});
-
-export const ServiceRequestPatchSchema = z.array(ServiceRequestPatchOperationSchema).min(1);
-
 export const ServiceRequestSearchParamsSchema = z
   .object({
+    ...COMMON_SEARCH_PARAMS,
     subject: z.string().min(1).optional(),
     encounter: z.guid().optional(),
-    identifier: z
-      .string()
-      .regex(
-        /^http:\/\/sys-ids\.kemkes\.go\.id\/img-accession-no\/[^|]+\|.+$/,
-        "ServiceRequest identifier search must use http://sys-ids.kemkes.go.id/img-accession-no/{subject}|{accession_number}",
-      )
-      .optional(),
+    // "{system}|{value}", for example a referral number or an accession number.
+    identifier: z.string().min(1).optional(),
+    performer: z.string().min(1).optional(),
+    requester: z.string().min(1).optional(),
+    category: z.string().min(1).optional(),
+    status: z.string().min(1).optional(),
+    occurrence: DateParamSchema.optional(),
   })
   .superRefine((value, ctx) => {
-    if (value.identifier && !value.subject) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: 'ServiceRequest search with "identifier" also requires "subject"',
-        path: ["subject"],
-      });
-      return;
-    }
-
-    if (value.subject || value.encounter) {
+    if (value.subject || value.encounter || value.identifier || value.performer) {
       return;
     }
 
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
-      message: "Use one ServiceRequest search mode: subject and/or encounter, or subject with identifier",
+      message:
+        "Use at least one ServiceRequest search parameter: subject, encounter, identifier, or performer",
       path: ["subject"],
     });
   });
 
 export const ServiceRequestBaseSchema = z.object({
   resourceType: z.literal("ServiceRequest"),
-  identifier: z.array(ServiceRequestIdentifierSchema).optional(),
+  ...RESOURCE_FIELDS,
+  identifier: createOfficialIdentifiersSchema(ServiceRequestIdentifierSchema).optional(),
   instantiatesCanonical: z.array(z.string().min(1)).optional(),
   instantiatesUri: z.array(z.string().min(1)).optional(),
   basedOn: z.array(ReferenceSchema).optional(),
@@ -159,7 +153,7 @@ export const ServiceRequestBaseSchema = z.object({
   asNeededBoolean: z.boolean().optional(),
   asNeededCodeableConcept: CodeableConceptSchema.optional(),
   authoredOn: z.string().optional(),
-  requester: ReferenceSchema.optional(),
+  requester: LogicalReferenceSchema.optional(),
   performerType: CodeableConceptSchema.optional(),
   performer: z.array(ReferenceSchema).optional(),
   locationCode: z.array(CodeableConceptSchema).optional(),
@@ -180,10 +174,12 @@ export const ServiceRequestCreateSchema = ServiceRequestBaseSchema;
 export const ServiceRequestSchema = ServiceRequestBaseSchema.extend({
   id: z.string().min(1),
   meta: MetaSchema.optional(),
-});
-
-export const ServiceRequestUpdateParamsSchema = z.object({
-  id: z.string().min(1),
+  identifier: z.array(IdentifierSchema).optional(),
+  // Some stored requests hold a single object instead of an array.
+  reasonCode: z.preprocess(
+    (value) => (value == null || Array.isArray(value) ? value : [value]),
+    z.array(CodeableConceptSchema).optional(),
+  ),
 });
 
 export const ServiceRequestBundleSchema = createSearchBundleSchema(ServiceRequestSchema);
@@ -197,8 +193,8 @@ export type ServiceRequestQuantity = z.infer<typeof ServiceRequestQuantitySchema
 export type ServiceRequestRange = z.infer<typeof ServiceRequestRangeSchema>;
 export type ServiceRequestRatio = z.infer<typeof ServiceRequestRatioSchema>;
 export type ServiceRequestNote = z.infer<typeof ServiceRequestNoteSchema>;
-export type ServiceRequestPatchOperation = z.infer<typeof ServiceRequestPatchOperationSchema>;
-export type ServiceRequestPatchInput = z.infer<typeof ServiceRequestPatchSchema>;
+export type ServiceRequestPatchOperation = ReplacePatchOperation;
+export type ServiceRequestPatchInput = ReplacePatchInput;
 export type ServiceRequest = z.infer<typeof ServiceRequestSchema>;
 export type ServiceRequestCreateInput = z.infer<typeof ServiceRequestCreateSchema>;
 export type ServiceRequestSearchParams = z.infer<typeof ServiceRequestSearchParamsSchema>;

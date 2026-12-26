@@ -1,39 +1,37 @@
-import { z } from "zod";
-
-import { type Transport } from "../client/transport";
+import type { Transport } from "../http/transport";
 import {
+  type Practitioner,
   PractitionerBundleSchema,
   PractitionerSchema,
+  type PractitionerSearchParams,
   PractitionerSearchParamsSchema,
+  type PractitionerSearchResponse,
 } from "../schemas/practitioner";
-import type { PractitionerSearchParams } from "../schemas/practitioner";
+import {
+  type ResourceByIdInput,
+  type SearchOperation,
+  createGetByIdOperation,
+  createSearchOperation,
+} from "./resource-client";
 
-const PractitionerIdParamsSchema = z.object({
-  id: z.string().min(1),
-});
+/** Practitioners are managed by Kemenkes, so this client only reads. */
+export interface PractitionerClient extends SearchOperation<
+  PractitionerSearchParams,
+  PractitionerSearchResponse
+> {
+  getById(input: ResourceByIdInput): Promise<Practitioner>;
+}
 
-export function createPractitionerClient(transport: Transport) {
+export function createPractitionerClient(transport: Transport): PractitionerClient {
+  const config = {
+    resourceType: "Practitioner",
+    resourceSchema: PractitionerSchema,
+    bundleSchema: PractitionerBundleSchema,
+    searchParamsSchema: PractitionerSearchParamsSchema,
+  };
+
   return {
-    getById(input: { id: string; signal?: AbortSignal }) {
-      const parsed = PractitionerIdParamsSchema.parse({ id: input.id });
-
-      return transport.request({
-        method: "GET",
-        path: `/Practitioner/${parsed.id}`,
-        responseSchema: PractitionerSchema,
-        ...(input.signal ? { signal: input.signal } : {}),
-      });
-    },
-
-    search(input: PractitionerSearchParams, signal?: AbortSignal) {
-      return transport.request({
-        method: "GET",
-        path: "/Practitioner",
-        query: input,
-        querySchema: PractitionerSearchParamsSchema,
-        responseSchema: PractitionerBundleSchema,
-        ...(signal ? { signal } : {}),
-      });
-    },
+    getById: createGetByIdOperation(transport, config),
+    search: createSearchOperation(transport, config),
   };
 }

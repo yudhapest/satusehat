@@ -1,15 +1,15 @@
 import { describe, test } from "node:test";
 
 import {
-  createEmergencyTriageBuilder,
-  createPhysicalExamBuilder,
-  createSatuSehatClient,
   OBSERVATION_ARRIVAL_TRANSPORT_MODES,
   OBSERVATION_CONSCIOUSNESS_LEVELS,
   OBSERVATION_HEAD_TO_TOE_EXAMS,
   OBSERVATION_MEASUREMENTS,
   OBSERVATION_TRIAGE_LEVELS,
   SatuSehatValidationError,
+  createEmergencyTriageBuilder,
+  createPhysicalExamBuilder,
+  createSatuSehatClient,
   type ObservationArrivalTransportMode,
   type ObservationConsciousnessLevel,
   type ObservationHeadToToeSite,
@@ -18,8 +18,8 @@ import {
 } from "../src";
 import {
   ObservationCreateSchema,
+  ObservationDraftSchema,
   ObservationSchema,
-  ObservationSubmitSchema,
 } from "../src/schemas/observation";
 import { expect } from "./helpers/expect";
 
@@ -206,7 +206,7 @@ describe("observation terminology tables", () => {
 
     expect(payloads).toHaveLength(8 + 6 + 28 + 4 + 6);
     for (const payload of payloads) {
-      ObservationSubmitSchema.parse(payload);
+      ObservationCreateSchema.parse(payload);
     }
   });
 });
@@ -222,7 +222,7 @@ describe("observation submission rules", () => {
   };
 
   test("drafts and stored observations may omit the performer", () => {
-    expect(() => ObservationCreateSchema.parse(withoutPerformer)).not.toThrow();
+    expect(() => ObservationDraftSchema.parse(withoutPerformer)).not.toThrow();
     expect(() => ObservationSchema.parse({ ...withoutPerformer, id: "obs-1" })).not.toThrow();
   });
 
@@ -240,7 +240,7 @@ describe("observation submission rules", () => {
   });
 
   test("keeps value types that were previously dropped", () => {
-    const parsed = ObservationCreateSchema.parse({
+    const parsed = ObservationDraftSchema.parse({
       ...withoutPerformer,
       valueQuantity: undefined,
       valueDateTime: "2026-11-10T01:00:00+00:00",

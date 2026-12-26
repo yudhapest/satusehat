@@ -1,13 +1,18 @@
 import { z } from "zod";
 
+import { createSearchBundleSchema } from "./bundle";
 import {
   CodeableConceptSchema,
-  createSearchBundleSchema,
   IdentifierSchema,
   MetaSchema,
   PeriodSchema,
+  QuantitySchema,
+  RangeSchema,
   ReferenceSchema,
-} from "./common";
+} from "./data-types";
+import type { ReplacePatchInput, ReplacePatchOperation } from "./patch";
+import { createOfficialIdentifiersSchema, RESOURCE_FIELDS } from "./resource";
+import { COMMON_SEARCH_PARAMS } from "./search-params";
 
 export const ProcedureIdentifierSchema = IdentifierSchema.extend({
   system: z
@@ -32,8 +37,10 @@ export const ProcedureStatusSchema = z.enum([
 
 export const ProcedureCodingSchema = z.object({
   system: z.string().min(1),
+  version: z.string().optional(),
   code: z.string().min(1),
   display: z.string().optional(),
+  userSelected: z.boolean().optional(),
 });
 
 export const ProcedureRequiredCodeableConceptSchema = CodeableConceptSchema.extend({
@@ -58,18 +65,12 @@ export const ProcedureFocalDeviceSchema = z.object({
   manipulated: ReferenceSchema,
 });
 
-export const ProcedurePatchOperationSchema = z.object({
-  op: z.literal("replace"),
-  path: z.string().min(1),
-  value: z.unknown(),
-});
-
-export const ProcedurePatchSchema = z.array(ProcedurePatchOperationSchema).min(1);
-
 export const ProcedureSearchParamsSchema = z
   .object({
+    ...COMMON_SEARCH_PARAMS,
     subject: z.string().min(1).optional(),
     encounter: z.guid().optional(),
+    category: z.string().min(1).optional(),
   })
   .superRefine((value, ctx) => {
     if (value.subject || value.encounter) {
@@ -85,7 +86,10 @@ export const ProcedureSearchParamsSchema = z
 
 export const ProcedureBaseSchema = z.object({
   resourceType: z.literal("Procedure"),
-  identifier: z.array(ProcedureIdentifierSchema).optional(),
+  ...RESOURCE_FIELDS,
+  identifier: createOfficialIdentifiersSchema(ProcedureIdentifierSchema).optional(),
+  instantiatesCanonical: z.array(z.string().min(1)).optional(),
+  instantiatesUri: z.array(z.string().min(1)).optional(),
   basedOn: z.array(ReferenceSchema).optional(),
   partOf: z.array(ReferenceSchema).optional(),
   status: ProcedureStatusSchema,
@@ -96,6 +100,9 @@ export const ProcedureBaseSchema = z.object({
   encounter: ReferenceSchema,
   performedDateTime: z.string().optional(),
   performedPeriod: PeriodSchema.optional(),
+  performedString: z.string().optional(),
+  performedAge: QuantitySchema.optional(),
+  performedRange: RangeSchema.optional(),
   recorder: ReferenceSchema.optional(),
   asserter: ReferenceSchema.optional(),
   performer: z.array(ProcedurePerformerSchema).optional(),
@@ -119,10 +126,7 @@ export const ProcedureCreateSchema = ProcedureBaseSchema;
 export const ProcedureSchema = ProcedureBaseSchema.extend({
   id: z.string().min(1),
   meta: MetaSchema.optional(),
-});
-
-export const ProcedureUpdateParamsSchema = z.object({
-  id: z.string().min(1),
+  identifier: z.array(IdentifierSchema).optional(),
 });
 
 export const ProcedureBundleSchema = createSearchBundleSchema(ProcedureSchema);
@@ -133,8 +137,8 @@ export type ProcedureCoding = z.infer<typeof ProcedureCodingSchema>;
 export type ProcedurePerformer = z.infer<typeof ProcedurePerformerSchema>;
 export type ProcedureNote = z.infer<typeof ProcedureNoteSchema>;
 export type ProcedureFocalDevice = z.infer<typeof ProcedureFocalDeviceSchema>;
-export type ProcedurePatchOperation = z.infer<typeof ProcedurePatchOperationSchema>;
-export type ProcedurePatchInput = z.infer<typeof ProcedurePatchSchema>;
+export type ProcedurePatchOperation = ReplacePatchOperation;
+export type ProcedurePatchInput = ReplacePatchInput;
 export type Procedure = z.infer<typeof ProcedureSchema>;
 export type ProcedureCreateInput = z.infer<typeof ProcedureCreateSchema>;
 export type ProcedureSearchParams = z.infer<typeof ProcedureSearchParamsSchema>;

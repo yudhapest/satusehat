@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 
-import { createSatuSehatClient, SatuSehatValidationError } from "../src";
 import type { NutritionOrderCreateInput } from "../src";
+import { SatuSehatValidationError, createSatuSehatClient } from "../src";
 import { expect } from "./helpers/expect";
 
 const nutritionOrderPayload: NutritionOrderCreateInput = {
@@ -77,7 +77,7 @@ const nutritionOrderPayload: NutritionOrderCreateInput = {
 };
 
 describe("nutritionOrder endpoint", () => {
-  test("validates that search requires patient, subject, or encounter", () => {
+  test("validates that search requires patient, subject, or encounter", async () => {
     const client = createSatuSehatClient({
       accessToken: "test-token",
       fetch: async () =>
@@ -87,7 +87,9 @@ describe("nutritionOrder endpoint", () => {
         }),
     });
 
-    expect(() => client.nutritionOrder.search({} as never)).toThrow(SatuSehatValidationError);
+    await expect(client.nutritionOrder.search({} as never)).rejects.toBeInstanceOf(
+      SatuSehatValidationError,
+    );
   });
 
   test("searches nutrition order and normalizes subject alias to patient", async () => {

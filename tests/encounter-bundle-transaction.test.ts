@@ -1,10 +1,11 @@
 import { describe, test } from "node:test";
 
+import type { ConditionCreateInput, EncounterCreateInput } from "../src";
 import {
   createEncounterBuilder,
   createEncounterConditionBuilder,
+  createSatuSehatClient,
 } from "../src";
-import type { ConditionCreateInput, EncounterCreateInput } from "../src";
 import { expect } from "./helpers/expect";
 
 const ENCOUNTER_UUID = "urn:uuid:46cd6c7b-706a-45cc-be83-6447c4863a32";
@@ -26,27 +27,6 @@ type TransactionBundle = {
   resourceType: "Bundle";
   type: "transaction";
   entry: [EncounterTransactionEntry, ConditionTransactionEntry];
-};
-
-type TransactionResponseBundle = {
-  resourceType: "Bundle";
-  type: "transaction-response";
-  entry: [
-    {
-      response: {
-        status: string;
-        location: string;
-      };
-      resource: EncounterCreateInput & { id: string };
-    },
-    {
-      response: {
-        status: string;
-        location: string;
-      };
-      resource: ConditionCreateInput & { id: string };
-    },
-  ];
 };
 
 function getPrimaryEncounterDiagnosis(encounter: EncounterCreateInput) {
@@ -318,7 +298,7 @@ describe("encounter bundle transaction integration", () => {
     });
 
     const builtEncounter = encounterBuilder.build();
-    const builtCondition = conditionBuilder.buildCondition();
+    const builtCondition = conditionBuilder.build();
     const primaryDiagnosis = getPrimaryEncounterDiagnosis(builtEncounter);
 
     const primaryDiagnosisCoding = primaryDiagnosis.use.coding?.[0];
@@ -367,143 +347,65 @@ describe("encounter bundle transaction integration", () => {
     expect(conditionEntry.resource.encounter.reference).toBe(ENCOUNTER_UUID);
   });
 
-  test("sends the transaction bundle via mocked fetch and verifies the request payload", async () => {
-    let capturedMethod: string | undefined;
-    let capturedBody: unknown;
+  test("sends the transaction bundle and returns the stored resources", async () => {
+    const requests: Array<{ url: string; method: string | undefined; body: unknown }> = [];
+    const client = createSatuSehatClient({
+      accessToken: "test-token",
+      fetch: async (input, init) => {
+        requests.push({
+          url: String(input),
+          method: init?.method,
+          body: JSON.parse(String(init?.body)),
+        });
 
-    const mockFetch = async (input: unknown, init?: RequestInit) => {
-      capturedMethod = init?.method;
-      capturedBody = init?.body ? JSON.parse(String(init.body)) : undefined;
-
-      const url = String(input);
-
-      const responsePayload = {
-        resourceType: "Bundle",
-        type: "transaction-response",
-        entry: [
-          {
-            response: {
-              status: "201 Created",
-              location: "Encounter/enc-new-id/_history/1",
+        return Response.json({
+          resourceType: "Bundle",
+          type: "transaction-response",
+          entry: [
+            {
+              response: { status: "201 Created", location: "Encounter/enc-new-id/_history/1" },
+              resource: { id: "enc-new-id", ...encounterResource },
             },
-            resource: {
-              id: "enc-new-id",
-              ...encounterResource,
+            {
+              response: { status: "201 Created", location: "Condition/cond-new-id/_history/1" },
+              resource: { id: "cond-new-id", ...conditionResource },
             },
-          },
-          {
-            response: {
-              status: "201 Created",
-              location: "Condition/cond-new-id/_history/1",
-            },
-            resource: {
-              id: "cond-new-id",
-              ...conditionResource,
-            },
-          },
-        ],
-      } satisfies TransactionResponseBundle;
-
-      console.log(`[SatuSehat] POST ${url}`);
-      console.log("[SatuSehat] Request body:", JSON.stringify(capturedBody, null, 2));
-      console.log("[SatuSehat] Response status: 200");
-      console.log("[SatuSehat] Response body:", JSON.stringify(responsePayload, null, 2));
-
-      return new Response(JSON.stringify(responsePayload), {
-        status: 200,
-        headers: { "content-type": "application/json" },
-      });
-    };
-
+          ],
+        });
+      },
+    });
     const bundle = buildBundle();
 
-    const response = await mockFetch(
-      "https://api-satusehat-stg.dto.kemkes.go.id/fhir-r4/v1",
+    const stored = await client.transaction(bundle);
+
+    expect(requests).toEqual([
       {
+        url: "https://api-satusehat-stg.dto.kemkes.go.id/fhir-r4/v1",
         method: "POST",
-        headers: {
-          "content-type": "application/json",
-          authorization: "Bearer test-token",
-        },
-        body: JSON.stringify(bundle),
+        body: bundle,
       },
-    );
-
-    expect(capturedMethod).toBe("POST");
-    expect(capturedBody).toEqual(bundle);
-    const sentBundle = capturedBody as TransactionBundle;
-
-    expect(sentBundle.resourceType).toBe("Bundle");
-    expect(sentBundle.type).toBe("transaction");
-    expect(sentBundle.entry).toHaveLength(2);
-
-    // Verify cross-references are intact in the sent payload
-    const entries = sentBundle.entry;
-
-    expect(entries[0].fullUrl).toBe(ENCOUNTER_UUID);
-    expect(entries[0].request).toEqual({ method: "POST", url: "Encounter" });
-    expect(entries[1].fullUrl).toBe(CONDITION_UUID);
-    expect(entries[1].request).toEqual({ method: "POST", url: "Condition" });
-
-    // Verify the response is a valid transaction-response bundle
-    const responseBody = (await response.json()) as TransactionResponseBundle;
-    expect(responseBody.resourceType).toBe("Bundle");
-    expect(responseBody.type).toBe("transaction-response");
-    expect(responseBody.entry[0].response.status).toBe("201 Created");
-    expect(responseBody.entry[0].resource.id).toBe("enc-new-id");
-    expect(responseBody.entry[1].resource.id).toBe("cond-new-id");
+    ]);
+    expect(stored).toMatchObject({
+      type: "transaction-response",
+      entry: [{ resource: { id: "enc-new-id" } }, { resource: { id: "cond-new-id" } }],
+    });
   });
 
-  test("logs error response from Satu Sehat when bundle transaction fails", async () => {
-    const errorPayload = {
+  test("rejects with the answer of SATUSEHAT when the transaction fails", async () => {
+    const outcome = {
       resourceType: "OperationOutcome",
-      issue: [
-        {
-          severity: "error",
-          code: "processing",
-          diagnostics: "Encounter.diagnosis[0].condition.reference: Invalid reference format",
-        },
-      ],
+      issue: [{ severity: "error", code: "processing", diagnostics: "Invalid reference format" }],
     };
+    const client = createSatuSehatClient({
+      accessToken: "test-token",
+      fetch: async () => Response.json(outcome, { status: 400 }),
+    });
 
-    const mockFetch = async (input: unknown, init?: RequestInit) => {
-      const url = String(input);
-      const requestBody = init?.body ? JSON.parse(String(init.body)) : undefined;
-
-      console.log(`[SatuSehat] POST ${url}`);
-      console.log("[SatuSehat] Request body:", JSON.stringify(requestBody, null, 2));
-      console.error("[SatuSehat] Response status: 400");
-      console.error("[SatuSehat] Error response:", JSON.stringify(errorPayload, null, 2));
-
-      return new Response(JSON.stringify(errorPayload), {
-        status: 400,
-        headers: { "content-type": "application/json" },
-      });
-    };
-
-    const bundle = buildBundle();
-
-    const response = await mockFetch(
-      "https://api-satusehat-stg.dto.kemkes.go.id/fhir-r4/v1",
-      {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          authorization: "Bearer test-token",
-        },
-        body: JSON.stringify(bundle),
-      },
-    );
-
-    expect(response.status).toBe(400);
-
-    const responseBody = (await response.json()) as {
-      resourceType: string;
-      issue: Array<{ severity: string; diagnostics: string }>;
-    };
-    expect(responseBody.resourceType).toBe("OperationOutcome");
-    expect(responseBody.issue[0]?.severity).toBe("error");
-    expect(responseBody.issue[0]?.diagnostics).toContain("Invalid reference format");
+    await expect(client.transaction(buildBundle())).rejects.toMatchObject({
+      name: "SatuSehatApiError",
+      status: 400,
+      response: outcome,
+    });
   });
 
   test("condition references the encounter and encounter diagnosis references the condition via urn:uuid", () => {

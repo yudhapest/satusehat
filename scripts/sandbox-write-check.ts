@@ -2,6 +2,8 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import {
+  HL7_SERVICE_TYPE_SYSTEM,
+  SNOMED_CT_SYSTEM,
   createAnamnesisBuilder,
   createEmergencyTriageBuilder,
   createEncounterBuilder,
@@ -13,8 +15,6 @@ import {
   createEncounterServiceProviderReference,
   createPhysicalExamBuilder,
   createSatuSehatClientFromEnv,
-  HL7_SERVICE_TYPE_SYSTEM,
-  SNOMED_CT_SYSTEM,
   type ConditionCreateInput,
   type Encounter,
   type EncounterBuilder,
@@ -24,9 +24,9 @@ import {
   type FetchLike,
 } from "../src";
 import {
-  assertSandbox,
   DEFAULT_SANDBOX_PATIENT_IDENTIFIER,
   DEFAULT_SANDBOX_PRACTITIONER_IDENTIFIER,
+  assertSandbox,
   describeError,
   type SandboxEnv,
 } from "./sandbox-env";
@@ -130,7 +130,7 @@ function describeEncounter(encounter: Encounter): string {
         }>
       | undefined
   )?.map((entry) => entry.valueCodeableConcept?.coding?.[0]?.code);
-  const statuses = encounter.statusHistory.map((entry) => entry.status).join(">");
+  const statuses = (encounter.statusHistory ?? []).map((entry) => entry.status).join(">");
   const disposition = encounter.hospitalization?.dischargeDisposition?.coding?.[0]?.code;
 
   return [
@@ -176,7 +176,7 @@ function diagnosisCondition(
         ],
       },
     },
-  }).buildCondition();
+  }).build();
 }
 
 /**

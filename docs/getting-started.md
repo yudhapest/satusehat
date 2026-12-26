@@ -78,6 +78,8 @@ console.log(patient.id);
 
 ### Hasil Search dan `outcomes`
 
+Semua `search` juga menerima `_id`, `_count`, `_sort`, `_lastUpdated`, `_include`, dan `_revinclude`. Parameter yang tidak dikenal menghasilkan `SatuSehatValidationError`, supaya salah ketik tidak berubah menjadi pencarian tanpa filter.
+
 SATUSEHAT bisa menyisipkan `OperationOutcome` ke dalam hasil search, misalnya untuk data yang disembunyikan karena aturan consent atau privasi pasien. SDK memisahkannya:
 
 - `entry` hanya berisi resource yang dicari (misalnya `Condition`)
@@ -274,31 +276,73 @@ Builder yang biasanya jadi titik awal:
 
 Saat ini resource yang sudah tersedia di SDK:
 
+- `account`
 - `allergyIntolerance`
+- `appointment`
+- `appointmentResponse`
+- `billingStatus`
+- `biologicallyDerivedProduct`
+- `bodyStructure`
 - `carePlan`
+- `chargeItem`
+- `chargeItemDefinition`
+- `chargeItemResponse`
+- `claim`
+- `claimResponse`
 - `clinicalImpression`
+- `communication`
+- `communicationRequest`
 - `composition`
 - `condition`
+- `consent`
+- `coverage`
+- `coverageEligibilityRequest`
+- `coverageEligibilityResponse`
+- `device`
+- `deviceDispense`
+- `deviceRequest`
+- `deviceUseStatement`
 - `diagnosticReport`
 - `dicomRouter`
+- `documentReference`
 - `encounter`
+- `episodeOfCare`
+- `familyMemberHistory`
+- `goal`
+- `healthcareService`
 - `imagingStudy`
 - `immunization`
+- `invoice`
 - `location`
 - `medication`
 - `medicationAdministration`
+- `medicationDispense`
 - `medicationRequest`
+- `medicationStatement`
 - `nutritionOrder`
 - `observation`
 - `organization`
 - `patient`
+- `paymentNotice`
+- `paymentReconciliation`
 - `practitioner`
 - `practitionerRole`
 - `procedure`
+- `provenance`
+- `purificationDecision`
 - `questionnaireResponse`
+- `relatedPerson`
 - `riskAssessment`
 - `serviceRequest`
+- `slot`
 - `specimen`
+- `substance`
+- `supplyDelivery`
+- `supplyRequest`
+- `task`
+- `visionPrescription`
+
+Di luar resource, `client.transaction(...)` mengirim beberapa resource sekaligus.
 
 ## Contoh Lanjutan
 

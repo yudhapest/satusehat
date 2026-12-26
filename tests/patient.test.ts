@@ -15,7 +15,9 @@ describe("patient.search", () => {
         }),
     });
 
-    await expect(client.patient.search({} as never)).rejects.toBeInstanceOf(SatuSehatValidationError);
+    await expect(client.patient.search({} as never)).rejects.toBeInstanceOf(
+      SatuSehatValidationError,
+    );
   });
 
   test("returns validated patient bundle", async () => {

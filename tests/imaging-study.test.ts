@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 
-import { createSatuSehatClient, SatuSehatValidationError } from "../src";
+import { SatuSehatValidationError, createSatuSehatClient } from "../src";
 import { expect } from "./helpers/expect";
 
 const imagingStudyPayload = {
@@ -216,7 +216,9 @@ describe("imagingStudy endpoint", () => {
     });
 
     expect(capturedMethod).toBe("PUT");
-    expect(updated.description).toBe("Pemeriksaan radiografi thorax AP/PA dengan catatan tambahan.");
+    expect(updated.description).toBe(
+      "Pemeriksaan radiografi thorax AP/PA dengan catatan tambahan.",
+    );
   });
 
   test("patches imaging study with replace operations", async () => {

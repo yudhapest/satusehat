@@ -1,6 +1,10 @@
-import { type Transport } from "../client/transport";
+import type { Transport } from "../http/transport";
 
-export function createDicomRouterClient(transport: Transport) {
+export interface DicomRouterClient {
+  downloadConfig(input?: { signal?: AbortSignal }): Promise<string>;
+}
+
+export function createDicomRouterClient(transport: Transport): DicomRouterClient {
   return {
     downloadConfig(input?: { signal?: AbortSignal }) {
       return transport.requestText({

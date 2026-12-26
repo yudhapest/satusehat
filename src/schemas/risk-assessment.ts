@@ -1,13 +1,17 @@
 import { z } from "zod";
 
+import { createSearchBundleSchema } from "./bundle";
 import {
   CodeableConceptSchema,
-  createSearchBundleSchema,
   IdentifierSchema,
   MetaSchema,
   PeriodSchema,
+  QuantityComparatorSchema,
   ReferenceSchema,
-} from "./common";
+} from "./data-types";
+import type { ReplacePatchInput, ReplacePatchOperation } from "./patch";
+import { RESOURCE_FIELDS } from "./resource";
+import { COMMON_SEARCH_PARAMS } from "./search-params";
 
 export const RiskAssessmentStatusSchema = z.enum([
   "registered",
@@ -22,8 +26,10 @@ export const RiskAssessmentStatusSchema = z.enum([
 
 export const RiskAssessmentCodingSchema = z.object({
   system: z.string().min(1),
+  version: z.string().optional(),
   code: z.string().min(1),
   display: z.string().optional(),
+  userSelected: z.boolean().optional(),
 });
 
 export const RiskAssessmentRequiredCodeableConceptSchema = CodeableConceptSchema.extend({
@@ -32,6 +38,7 @@ export const RiskAssessmentRequiredCodeableConceptSchema = CodeableConceptSchema
 
 export const RiskAssessmentQuantitySchema = z.object({
   value: z.number(),
+  comparator: QuantityComparatorSchema.optional(),
   unit: z.string().optional(),
   system: z.string().optional(),
   code: z.string().optional(),
@@ -60,16 +67,9 @@ export const RiskAssessmentNoteSchema = z.object({
   text: z.string().min(1),
 });
 
-export const RiskAssessmentPatchOperationSchema = z.object({
-  op: z.literal("replace"),
-  path: z.string().min(1),
-  value: z.unknown(),
-});
-
-export const RiskAssessmentPatchSchema = z.array(RiskAssessmentPatchOperationSchema).min(1);
-
 export const RiskAssessmentSearchParamsSchema = z
   .object({
+    ...COMMON_SEARCH_PARAMS,
     subject: z.string().min(1).optional(),
     encounter: z.guid().optional(),
   })
@@ -87,6 +87,7 @@ export const RiskAssessmentSearchParamsSchema = z
 
 export const RiskAssessmentBaseSchema = z.object({
   resourceType: z.literal("RiskAssessment"),
+  ...RESOURCE_FIELDS,
   identifier: z.array(IdentifierSchema).optional(),
   basedOn: ReferenceSchema.optional(),
   parent: ReferenceSchema.optional(),
@@ -99,8 +100,8 @@ export const RiskAssessmentBaseSchema = z.object({
   occurrencePeriod: PeriodSchema.optional(),
   condition: ReferenceSchema.optional(),
   performer: ReferenceSchema.optional(),
-  reasonCode: CodeableConceptSchema.optional(),
-  reasonReference: ReferenceSchema.optional(),
+  reasonCode: z.array(CodeableConceptSchema).optional(),
+  reasonReference: z.array(ReferenceSchema).optional(),
   basis: z.array(ReferenceSchema).optional(),
   prediction: z.array(RiskAssessmentPredictionSchema).optional(),
   mitigation: z.string().optional(),
@@ -114,10 +115,6 @@ export const RiskAssessmentSchema = RiskAssessmentBaseSchema.extend({
   meta: MetaSchema.optional(),
 });
 
-export const RiskAssessmentUpdateParamsSchema = z.object({
-  id: z.string().min(1),
-});
-
 export const RiskAssessmentBundleSchema = createSearchBundleSchema(RiskAssessmentSchema);
 
 export type RiskAssessmentStatus = z.infer<typeof RiskAssessmentStatusSchema>;
@@ -126,8 +123,8 @@ export type RiskAssessmentQuantity = z.infer<typeof RiskAssessmentQuantitySchema
 export type RiskAssessmentRange = z.infer<typeof RiskAssessmentRangeSchema>;
 export type RiskAssessmentPrediction = z.infer<typeof RiskAssessmentPredictionSchema>;
 export type RiskAssessmentNote = z.infer<typeof RiskAssessmentNoteSchema>;
-export type RiskAssessmentPatchOperation = z.infer<typeof RiskAssessmentPatchOperationSchema>;
-export type RiskAssessmentPatchInput = z.infer<typeof RiskAssessmentPatchSchema>;
+export type RiskAssessmentPatchOperation = ReplacePatchOperation;
+export type RiskAssessmentPatchInput = ReplacePatchInput;
 export type RiskAssessment = z.infer<typeof RiskAssessmentSchema>;
 export type RiskAssessmentCreateInput = z.infer<typeof RiskAssessmentCreateSchema>;
 export type RiskAssessmentSearchParams = z.infer<typeof RiskAssessmentSearchParamsSchema>;

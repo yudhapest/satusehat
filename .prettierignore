@@ -1,0 +1,11 @@
+dist
+node_modules
+.changeset
+CHANGELOG.md
+package-lock.json
+docs
+README.md
+tests/fixtures
+.claude
+.satusehat
+sandbox-log

@@ -1,11 +1,12 @@
-import {
-  createServiceRequestImagingStudyDiagnosticReportBuilder,
-  type ServiceRequestImagingStudyDiagnosticReportBuilder,
-} from "./service-request-imaging-study-diagnostic-report-builder";
-import type { Reference } from "../schemas/common";
+import type { Reference } from "../schemas/data-types";
 import type { DiagnosticReportCreateInput } from "../schemas/diagnostic-report";
 import type { ImagingStudyCreateInput } from "../schemas/imaging-study";
 import type { ServiceRequestCreateInput } from "../schemas/service-request";
+import { SERVICE_REQUEST_CATEGORIES } from "../terminology/service-request";
+import {
+  type ServiceRequestImagingStudyDiagnosticReportBuilder,
+  createServiceRequestImagingStudyDiagnosticReportBuilder,
+} from "./service-request-imaging-study-diagnostic-report-builder";
 
 export interface ChestXRayStudyBuilderInput {
   subject: Reference;
@@ -14,7 +15,10 @@ export interface ChestXRayStudyBuilderInput {
   accessionNumber: string;
   identifierUse?: string;
   serviceRequest?: Partial<
-    Omit<ServiceRequestCreateInput, "resourceType" | "subject" | "encounter" | "status" | "intent" | "code">
+    Omit<
+      ServiceRequestCreateInput,
+      "resourceType" | "subject" | "encounter" | "status" | "intent" | "code"
+    >
   >;
   imagingStudy?: Partial<
     Omit<
@@ -66,6 +70,7 @@ export function createChestXRayStudyBuilder(
     serviceRequest: {
       status: "active",
       intent: "order",
+      category: [SERVICE_REQUEST_CATEGORIES.imaging],
       code: CHEST_XRAY_CODE,
       ...input.serviceRequest,
     },

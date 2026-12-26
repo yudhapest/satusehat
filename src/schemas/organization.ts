@@ -1,24 +1,31 @@
 import { z } from "zod";
 
+import { createSearchBundleSchema } from "./bundle";
 import {
   AddressSchema,
   CodeableConceptSchema,
   ContactPointSchema,
-  createSearchBundleSchema,
+  FhirAddressSchema,
   HumanNameSchema,
   IdentifierSchema,
   MetaSchema,
   ReferenceSchema,
-} from "./common";
+} from "./data-types";
+import { RESOURCE_FIELDS } from "./resource";
+import { COMMON_SEARCH_PARAMS } from "./search-params";
 
 export const OrganizationTypeSchema = CodeableConceptSchema.extend({
-  coding: z.array(
-    z.object({
-      system: z.string().min(1),
-      code: z.string().min(1),
-      display: z.string().optional(),
-    }),
-  ).min(1),
+  coding: z
+    .array(
+      z.object({
+        system: z.string().min(1),
+        version: z.string().optional(),
+        code: z.string().min(1),
+        display: z.string().optional(),
+        userSelected: z.boolean().optional(),
+      }),
+    )
+    .min(1),
 });
 
 export const OrganizationIdentifierSchema = IdentifierSchema.extend({
@@ -28,13 +35,17 @@ export const OrganizationIdentifierSchema = IdentifierSchema.extend({
 
 export const OrganizationContactSchema = z.object({
   purpose: CodeableConceptSchema.extend({
-    coding: z.array(
-      z.object({
-        system: z.string().min(1),
-        code: z.string().min(1),
-        display: z.string().optional(),
-      }),
-    ).min(1),
+    coding: z
+      .array(
+        z.object({
+          system: z.string().min(1),
+          version: z.string().optional(),
+          code: z.string().min(1),
+          display: z.string().optional(),
+          userSelected: z.boolean().optional(),
+        }),
+      )
+      .min(1),
   }),
   name: HumanNameSchema.optional(),
   telecom: z.array(ContactPointSchema).optional(),
@@ -43,6 +54,7 @@ export const OrganizationContactSchema = z.object({
 
 export const OrganizationBaseSchema = z.object({
   resourceType: z.literal("Organization"),
+  ...RESOURCE_FIELDS,
   active: z.boolean(),
   identifier: z.array(OrganizationIdentifierSchema).min(1),
   type: z.array(OrganizationTypeSchema).min(1),
@@ -63,27 +75,26 @@ export const OrganizationCreateSchema = OrganizationBaseSchema;
 export const OrganizationSchema = OrganizationBaseSchema.extend({
   id: z.string().min(1),
   meta: MetaSchema.optional(),
-  identifier: z.array(OrganizationIdentifierSchema).optional(),
+  identifier: z.array(IdentifierSchema).optional(),
   type: z.array(OrganizationTypeSchema).optional(),
-});
-
-export const OrganizationUpdateParamsSchema = z.object({
-  id: z.string().min(1),
+  address: z.array(FhirAddressSchema).optional(),
 });
 
 export const OrganizationSearchParamsSchema = z
   .object({
+    ...COMMON_SEARCH_PARAMS,
     name: z.string().min(1).optional(),
     partof: z.string().min(1).optional(),
+    type: z.string().min(1).optional(),
   })
   .superRefine((value, ctx) => {
-    if (value.name || value.partof) {
+    if (value.name || value.partof || value.type) {
       return;
     }
 
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
-      message: "Use at least one Organization search parameter: name or partof",
+      message: "Use at least one Organization search parameter: name, partof, or type",
       path: ["name"],
     });
   });

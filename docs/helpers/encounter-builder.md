@@ -33,6 +33,7 @@ Selain builder utama, helper ini sekarang punya shortcut yang cocok untuk flow a
 - `createEncounterDischargeDisposition(code, text?)`
 - `createEncounterAdmitSource(code, text?)`
 - `createEncounterDiagnosisUse(code)`
+- `createEncounterReasonCode(code, text?)`
 - `createEncounterNoveltyExtension(kind, code)`
 - `createEncounterClass(code)`
 - `moveEncounterLocation(locations, next, at)`
@@ -263,7 +264,7 @@ Aturan helper ini:
 
 Di SIMRS, waktu setiap tahap baru diketahui saat terjadi. Pakai `advanceStatus`, `moveToLocation`, dan `finish` pada builder yang sama, lalu kirim hasil `build()` dengan `create` (POST) atau `update` (PUT).
 
-Semua kode resmi Encounter (Lampiran Standar Terminologi SATUSEHAT v12.0, 31 Oktober 2026, bab 3) ada di satu file, `src/schemas/encounter-terminology.ts`, dan di-export dari package: `ENCOUNTER_CLASSES`, `ENCOUNTER_OUTPATIENT_SERVICE_CLASSES`, `ENCOUNTER_INPATIENT_SERVICE_CLASSES`, `ENCOUNTER_UPGRADE_CLASSES`, `ENCOUNTER_ADMIT_SOURCES`, `ENCOUNTER_DISCHARGE_DISPOSITIONS`, `ENCOUNTER_DIAGNOSIS_USES`, `ENCOUNTER_NOVELTY_CODES`. Saat Kemenkes merilis versi baru, cukup perbarui file ini.
+Semua kode resmi Encounter (Lampiran Standar Terminologi SATUSEHAT v12.0, 31 Oktober 2026, bab 3) ada di satu file, `src/schemas/encounter-terminology.ts`, dan di-export dari package: `ENCOUNTER_CLASSES`, `ENCOUNTER_OUTPATIENT_SERVICE_CLASSES`, `ENCOUNTER_INPATIENT_SERVICE_CLASSES`, `ENCOUNTER_UPGRADE_CLASSES`, `ENCOUNTER_ADMIT_SOURCES`, `ENCOUNTER_DISCHARGE_DISPOSITIONS`, `ENCOUNTER_DIAGNOSIS_USES`, `ENCOUNTER_REASON_CODES`, `ENCOUNTER_NOVELTY_CODES`. Saat Kemenkes merilis versi baru, cukup perbarui file ini.
 
 ### Kelas perawatan dan indikator perubahan kelas
 
@@ -286,7 +287,8 @@ Saat dikirim, kelas harus cocok dengan jenis kunjungan: Encounter `AMB` dan `EME
 |---|---|---|---|
 | `participant[i].type` | wajib | wajib | – |
 | `participant[i].individual` | wajib | – | wajib |
-| `location` ServiceClass | – | wajib, hanya `reguler` | – |
+| `location` ServiceClass `value` | – | wajib, hanya `reguler` | – |
+| `location` ServiceClass `upgradeClassIndicator` | – | wajib, hanya `kelas-tetap` (default builder) | – |
 | `diagnosis` (saat `finished`) | wajib | wajib | wajib |
 | `hospitalization.dischargeDisposition` (saat `finished`) | wajib | wajib | – |
 
@@ -396,7 +398,17 @@ builder.moveToLocation(
 | `exp-lt48h` | Meninggal < 48 jam | Kemenkes |
 | `exp-gt48h` | Meninggal > 48 jam | Kemenkes |
 
-Kode lain di `ENCOUNTER_DISCHARGE_DISPOSITIONS`: `alt-home`, `hosp`, `long`, `exp`, `psy`, `rehab`, `snf`, `416462003` (SNOMED), `TK000323` (False emergency).
+Kode lain di `ENCOUNTER_DISCHARGE_DISPOSITIONS`: `alt-home`, `hosp`, `long`, `exp`, `psy`, `rehab`, `snf`, `416462003` (Luka-luka, panduan IGD), `TK000323` (False emergency, panduan IGD).
+
+### Dead on Arrival (IGD)
+
+Panduan IGD v6.1 (12 November 2026) mengirim Dead on Arrival (DOA) lewat `Encounter.reasonCode`, bukan `dischargeDisposition`:
+
+```ts
+builder.addReasonCode(createEncounterReasonCode("63238001"));
+```
+
+`dischargeDisposition` tetap wajib saat `finished`. Panduan tidak menyebut kode mana yang dipakai untuk pasien DOA, jadi konfirmasikan ke tim SATUSEHAT.
 
 ### Peran diagnosis (`diagnosis.use`)
 

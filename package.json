@@ -32,8 +32,9 @@
   },
   "scripts": {
     "build:js": "esbuild ./src/index.ts --bundle --format=esm --platform=node --target=node24 --packages=external --outfile=./dist/index.js",
-    "build:types": "tsc -p tsconfig.build.json",
-    "build": "npm run build:js && npm run build:types",
+    "build:types": "tsc -p tsconfig.build.json && tsx ./scripts/fix-declaration-imports.ts",
+    "clean": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\"",
+    "build": "npm run clean && npm run build:js && npm run build:types",
     "changeset": "changeset",
     "version-packages": "changeset version",
     "smoke:live": "tsx --env-file-if-exists=.env ./scripts/live-smoke-test.ts",
@@ -41,8 +42,10 @@
     "smoke:sandbox:write": "tsx --env-file-if-exists=.env ./scripts/sandbox-write-check.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "tsx --test \"tests/**/*.test.ts\"",
-    "verify": "npm run typecheck && npm test && npm run build",
-    "prepack": "npm run build"
+    "verify": "npm run format:check && npm run typecheck && npm test && npm run build",
+    "prepack": "npm run build",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "keywords": [
     "satusehat",
@@ -60,6 +63,7 @@
     "@changesets/cli": "^2.31.1",
     "@types/node": "^24.19.2",
     "esbuild": "^0.28.2",
+    "prettier": "3.10.3",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3"
   },

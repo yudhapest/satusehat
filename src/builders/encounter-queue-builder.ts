@@ -1,34 +1,36 @@
-import type { Reference } from "../schemas/common";
+import { SatuSehatBuilderError } from "../core/errors";
 import type { ConditionCreateInput } from "../schemas/condition";
+import type { Reference } from "../schemas/data-types";
 import type {
   EncounterCreateInput,
   EncounterLocation,
   EncounterParticipant,
   EncounterStatus,
 } from "../schemas/encounter";
+import { EncounterBuilder, createEncounterBuilder } from "./encounter-builder";
 import {
-  EncounterBuilder,
-  createEncounterBuilder,
+  type EncounterConsultationMethod,
+  type EncounterLocationInput,
+  type EncounterParticipantInput,
   createEncounterClassFromConsultationMethod,
   createEncounterIdentifier,
   createEncounterLocation,
   createEncounterParticipant,
   createEncounterServiceProviderReference,
-  createEncounterStatusTimeline,
-  type EncounterConsultationMethod,
-  type EncounterLocationHelperInput,
-  type EncounterParticipantHelperInput,
-  type EncounterStatusTimelineInput,
-} from "./encounter-builder";
+} from "./encounter-elements";
 import {
-  createEncounterDiagnosis,
-  createEncounterConditionBuilder,
+  type EncounterStatusTimelineInput,
+  createEncounterStatusTimeline,
+} from "./encounter-timeline";
+import {
   type EncounterConditionBuilder,
   type EncounterConditionBuilderInput,
   type EncounterDiagnosisBuildLinks,
+  createEncounterConditionBuilder,
+  createEncounterDiagnosis,
 } from "./encounter-condition-builder";
 
-type EncounterQueueMutableInput = Partial<
+type EncounterQueueOverrides = Partial<
   Omit<
     EncounterCreateInput,
     | "resourceType"
@@ -45,11 +47,9 @@ type EncounterQueueMutableInput = Partial<
   >
 >;
 
-type EncounterQueueParticipantInput =
-  | EncounterParticipant
-  | EncounterParticipantHelperInput;
+type EncounterQueueParticipantInput = EncounterParticipant | EncounterParticipantInput;
 
-type EncounterQueueLocationInput = EncounterLocation | EncounterLocationHelperInput;
+type EncounterQueueLocationInput = EncounterLocation | EncounterLocationInput;
 
 export interface EncounterQueueBuilderInput {
   organizationId: string;
@@ -60,7 +60,7 @@ export interface EncounterQueueBuilderInput {
   participants?: EncounterQueueParticipantInput | EncounterQueueParticipantInput[];
   consultationMethod?: EncounterConsultationMethod;
   serviceProviderDisplay?: string;
-  encounter?: EncounterQueueMutableInput;
+  encounter?: EncounterQueueOverrides;
   condition?: EncounterConditionBuilderInput["condition"];
 }
 
@@ -73,7 +73,7 @@ export class EncounterQueueBuilder {
   private readonly statusTimeline: EncounterStatusTimelineInput;
   private readonly locations: EncounterLocation[];
   private readonly participants: EncounterParticipant[];
-  private readonly encounterInput: EncounterQueueMutableInput;
+  private readonly encounterInput: EncounterQueueOverrides;
   private readonly conditionInput?: EncounterConditionBuilderInput["condition"] | undefined;
 
   public constructor(input: EncounterQueueBuilderInput) {
@@ -94,29 +94,27 @@ export class EncounterQueueBuilder {
   }
 
   public buildEncounter(): EncounterCreateInput {
-    const lastStage = this.statusTimeline.stages[this.statusTimeline.stages.length - 1]!;
-    return this.buildEncounterAtStage(lastStage.status);
+    return this.createEncounterBuilderAt(this.statusTimeline.stages.length - 1).build();
   }
 
+  /** The encounter as it was when it first reached `status`. */
   public buildEncounterAtStage(status: EncounterStatus): EncounterCreateInput {
-    const builder = this.createEncounterBuilderForStage(status);
-    return builder.build();
+    return this.createEncounterBuilderAt(this.findStageIndex(status)).build();
   }
 
-  public buildEncounterWithDiagnosis(
-    links: EncounterDiagnosisBuildLinks,
-  ): EncounterCreateInput {
-    const lastStage = this.statusTimeline.stages[this.statusTimeline.stages.length - 1]!;
-    return this.buildEncounterAtStageWithDiagnosis(lastStage.status, links);
+  public buildEncounterWithDiagnosis(links: EncounterDiagnosisBuildLinks): EncounterCreateInput {
+    return this.createEncounterBuilderAt(this.statusTimeline.stages.length - 1)
+      .addDiagnosis(createEncounterDiagnosis(links))
+      .build();
   }
 
   public buildEncounterAtStageWithDiagnosis(
     status: EncounterStatus,
     links: EncounterDiagnosisBuildLinks,
   ): EncounterCreateInput {
-    const builder = this.createEncounterBuilderForStage(status);
-    builder.addDiagnosis(createEncounterDiagnosis(links));
-    return builder.build();
+    return this.createEncounterBuilderAt(this.findStageIndex(status))
+      .addDiagnosis(createEncounterDiagnosis(links))
+      .build();
   }
 
   public createConditionBuilder(
@@ -124,7 +122,7 @@ export class EncounterQueueBuilder {
     encounterDisplay?: string,
   ): EncounterConditionBuilder {
     if (!this.conditionInput) {
-      throw new Error(
+      throw new SatuSehatBuilderError(
         "Condition input is not configured. Provide condition in createEncounterQueueBuilder(...) before building Condition.",
       );
     }
@@ -140,24 +138,27 @@ export class EncounterQueueBuilder {
   }
 
   public buildCondition(encounterId: string, encounterDisplay?: string): ConditionCreateInput {
-    return this.createConditionBuilder(encounterId, encounterDisplay).buildCondition();
+    return this.createConditionBuilder(encounterId, encounterDisplay).build();
   }
 
-  private createEncounterBuilderForStage(status: EncounterStatus): EncounterBuilder {
+  private findStageIndex(status: EncounterStatus): number {
     const stageIndex = this.statusTimeline.stages.findIndex((stage) => stage.status === status);
 
     if (stageIndex === -1) {
-      throw new Error(`Encounter status "${status}" was not found in the configured timeline.`);
+      throw new SatuSehatBuilderError(
+        `Encounter status "${status}" was not found in the configured timeline.`,
+      );
     }
 
+    return stageIndex;
+  }
+
+  private createEncounterBuilderAt(stageIndex: number): EncounterBuilder {
     const stages = this.statusTimeline.stages.slice(0, stageIndex + 1);
     const periodEnd =
       this.statusTimeline.stages[stageIndex + 1]?.start ?? this.statusTimeline.periodEnd;
     const timeline = createEncounterStatusTimeline({
-      stages: [
-        stages[0]!,
-        ...stages.slice(1),
-      ],
+      stages: [stages[0]!, ...stages.slice(1)],
       ...(periodEnd ? { periodEnd } : {}),
     });
     const encounterClass = createEncounterClassFromConsultationMethod(this.consultationMethod);
@@ -196,9 +197,7 @@ function normalizeParticipants(
   input: EncounterQueueParticipantInput | EncounterQueueParticipantInput[],
 ): EncounterParticipant[] {
   const items = Array.isArray(input) ? input : [input];
-  return items.map((item) =>
-    "practitionerId" in item ? createEncounterParticipant(item) : item,
-  );
+  return items.map((item) => ("practitionerId" in item ? createEncounterParticipant(item) : item));
 }
 
 function normalizeLocations(
@@ -209,7 +208,5 @@ function normalizeLocations(
 }
 
 function omitUndefined(input: Record<string, unknown>): Record<string, unknown> {
-  return Object.fromEntries(
-    Object.entries(input).filter(([, value]) => value !== undefined),
-  );
+  return Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined));
 }

@@ -3,9 +3,9 @@ import { describe, test } from "node:test";
 import {
   ALLERGY_INTOLERANCE_REACTION_MANIFESTATIONS,
   CONDITION_CATEGORIES,
+  SatuSehatValidationError,
   createAnamnesisBuilder,
   createSatuSehatClient,
-  SatuSehatValidationError,
 } from "../src";
 import {
   AllergyIntoleranceCreateSchema,

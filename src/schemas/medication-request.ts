@@ -1,22 +1,34 @@
 import { z } from "zod";
 
+import { createSearchBundleSchema } from "./bundle";
 import {
   CodeableConceptSchema,
-  createSearchBundleSchema,
   IdentifierSchema,
   MetaSchema,
   PeriodSchema,
   ReferenceSchema,
-} from "./common";
+} from "./data-types";
+import {
+  DosageSchema,
+  DoseAndRateSchema,
+  DoseQuantitySchema,
+  DoseRangeSchema,
+  DoseRatioSchema,
+  TimingRepeatSchema,
+  TimingSchema,
+} from "./dosage";
+import type { ReplacePatchInput, ReplacePatchOperation } from "./patch";
+import { createOfficialIdentifiersSchema, requireOneOf, RESOURCE_FIELDS } from "./resource";
+import { COMMON_SEARCH_PARAMS } from "./search-params";
 
 export const MedicationRequestIdentifierSchema = IdentifierSchema.extend({
   system: z
     .string()
     .refine(
       (value) =>
-        /^http:\/\/sys-ids\.kemkes\.go\.id\/prescription\/[^/]+\/[^/]+$/.test(value) ||
+        /^http:\/\/sys-ids\.kemkes\.go\.id\/prescription\/[^/]+(?:\/[^/]+)?$/.test(value) ||
         /^http:\/\/sys-ids\.kemkes\.go\.id\/prescription-item\/[^/]+$/.test(value),
-      "MedicationRequest identifier.system must use http://sys-ids.kemkes.go.id/prescription/{organization-ihs-number}/{subsystem} or http://sys-ids.kemkes.go.id/prescription-item/{organization-ihs-number}",
+      "MedicationRequest identifier.system must use http://sys-ids.kemkes.go.id/prescription/{organization-ihs-number} or http://sys-ids.kemkes.go.id/prescription-item/{organization-ihs-number}",
     ),
   value: z.string().min(1),
 });
@@ -47,26 +59,17 @@ export const MedicationRequestPrioritySchema = z.enum(["routine", "urgent", "asa
 
 export const MedicationRequestCodingSchema = z.object({
   system: z.string().min(1),
+  version: z.string().optional(),
   code: z.string().min(1),
   display: z.string().optional(),
+  userSelected: z.boolean().optional(),
 });
 
-export const MedicationRequestQuantitySchema = z.object({
-  value: z.number(),
-  unit: z.string().optional(),
-  system: z.string().optional(),
-  code: z.string().optional(),
-});
+export const MedicationRequestQuantitySchema = DoseQuantitySchema;
 
-export const MedicationRequestRangeSchema = z.object({
-  low: MedicationRequestQuantitySchema.optional(),
-  high: MedicationRequestQuantitySchema.optional(),
-});
+export const MedicationRequestRangeSchema = DoseRangeSchema;
 
-export const MedicationRequestRatioSchema = z.object({
-  numerator: MedicationRequestQuantitySchema.optional(),
-  denominator: MedicationRequestQuantitySchema.optional(),
-});
+export const MedicationRequestRatioSchema = DoseRatioSchema;
 
 export const MedicationRequestNoteSchema = z.object({
   authorReference: ReferenceSchema.optional(),
@@ -75,53 +78,21 @@ export const MedicationRequestNoteSchema = z.object({
   text: z.string().min(1),
 });
 
-export const MedicationRequestTimingRepeatSchema = z.object({
-  boundsPeriod: PeriodSchema.optional(),
-  count: z.number().int().positive().optional(),
-  countMax: z.number().int().positive().optional(),
-  duration: z.number().positive().optional(),
-  durationMax: z.number().positive().optional(),
-  durationUnit: z.string().optional(),
-  frequency: z.number().int().positive().optional(),
-  frequencyMax: z.number().int().positive().optional(),
-  period: z.number().positive().optional(),
-  periodMax: z.number().positive().optional(),
-  periodUnit: z.string().optional(),
-  dayOfWeek: z.array(z.enum(["mon", "tue", "wed", "thu", "fri", "sat", "sun"])).optional(),
-  timeOfDay: z.array(z.string()).optional(),
-});
+export const MedicationRequestTimingRepeatSchema = TimingRepeatSchema;
 
-export const MedicationRequestTimingSchema = z.object({
-  code: CodeableConceptSchema.optional(),
-  repeat: MedicationRequestTimingRepeatSchema.optional(),
-});
+export const MedicationRequestTimingSchema = TimingSchema;
 
-export const MedicationRequestDoseAndRateSchema = z.object({
-  type: CodeableConceptSchema.optional(),
-  doseRange: MedicationRequestRangeSchema.optional(),
-  doseQuantity: MedicationRequestQuantitySchema.optional(),
-  rateRatio: MedicationRequestRatioSchema.optional(),
-  rateRange: MedicationRequestRangeSchema.optional(),
-  rateQuantity: MedicationRequestQuantitySchema.optional(),
-});
+export const MedicationRequestDoseAndRateSchema = DoseAndRateSchema;
 
-export const MedicationRequestDosageInstructionSchema = z.object({
-  sequence: z.number().int().positive().optional(),
-  text: z.string().optional(),
-  additionalInstruction: z.array(CodeableConceptSchema).optional(),
-  patientInstruction: z.string().optional(),
-  timing: MedicationRequestTimingSchema.optional(),
-  asNeededBoolean: z.boolean().optional(),
-  site: CodeableConceptSchema.optional(),
-  route: CodeableConceptSchema.optional(),
-  method: CodeableConceptSchema.optional(),
-  doseAndRate: z.array(MedicationRequestDoseAndRateSchema).optional(),
-  maxDosePerPeriod: MedicationRequestRatioSchema.optional(),
-  maxDosePerAdministration: MedicationRequestQuantitySchema.optional(),
-  maxDosePerLifetime: MedicationRequestQuantitySchema.optional(),
-});
+export const MedicationRequestDosageInstructionSchema = DosageSchema;
 
 export const MedicationRequestDispenseRequestSchema = z.object({
+  initialFill: z
+    .object({
+      quantity: MedicationRequestQuantitySchema.optional(),
+      duration: MedicationRequestQuantitySchema.optional(),
+    })
+    .optional(),
   dispenseInterval: MedicationRequestQuantitySchema.optional(),
   validityPeriod: PeriodSchema.optional(),
   numberOfRepeatsAllowed: z.number().int().min(0).optional(),
@@ -136,44 +107,44 @@ export const MedicationRequestSubstitutionSchema = z.object({
   reason: CodeableConceptSchema.optional(),
 });
 
-export const MedicationRequestPatchOperationSchema = z.object({
-  op: z.literal("replace"),
-  path: z.string().min(1),
-  value: z.unknown(),
-});
-
-export const MedicationRequestPatchSchema = z.array(MedicationRequestPatchOperationSchema).min(1);
-
 export const MedicationRequestSearchParamsSchema = z
   .object({
+    ...COMMON_SEARCH_PARAMS,
     subject: z.string().min(1).optional(),
     encounter: z.guid().optional(),
+    identifier: z.string().min(1).optional(),
   })
   .superRefine((value, ctx) => {
-    if (value.subject || value.encounter) {
+    if (value.subject || value.encounter || value.identifier) {
       return;
     }
 
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
-      message: "Use at least one MedicationRequest search parameter: subject or encounter",
+      message:
+        "Use at least one MedicationRequest search parameter: subject, encounter, or identifier",
       path: ["subject"],
     });
   });
 
 export const MedicationRequestBaseSchema = z.object({
   resourceType: z.literal("MedicationRequest"),
-  identifier: z.array(MedicationRequestIdentifierSchema).optional(),
+  ...RESOURCE_FIELDS,
+  identifier: createOfficialIdentifiersSchema(MedicationRequestIdentifierSchema).optional(),
   basedOn: z.array(ReferenceSchema).optional(),
   status: MedicationRequestStatusSchema,
   statusReason: CodeableConceptSchema.optional(),
   intent: MedicationRequestIntentSchema,
   category: z.array(CodeableConceptSchema).optional(),
   priority: MedicationRequestPrioritySchema.optional(),
+  doNotPerform: z.boolean().optional(),
   reportedBoolean: z.boolean().optional(),
-  medicationReference: ReferenceSchema,
+  reportedReference: ReferenceSchema.optional(),
+  medicationCodeableConcept: CodeableConceptSchema.optional(),
+  medicationReference: ReferenceSchema.optional(),
   subject: ReferenceSchema,
   encounter: ReferenceSchema.optional(),
+  supportingInformation: z.array(ReferenceSchema).optional(),
   authoredOn: z.string().optional(),
   requester: ReferenceSchema.optional(),
   performer: ReferenceSchema.optional(),
@@ -181,22 +152,28 @@ export const MedicationRequestBaseSchema = z.object({
   recorder: ReferenceSchema.optional(),
   reasonCode: z.array(CodeableConceptSchema).optional(),
   reasonReference: z.array(ReferenceSchema).optional(),
+  instantiatesCanonical: z.array(z.string().min(1)).optional(),
+  instantiatesUri: z.array(z.string().min(1)).optional(),
+  groupIdentifier: IdentifierSchema.optional(),
+  courseOfTherapyType: CodeableConceptSchema.optional(),
   insurance: z.array(ReferenceSchema).optional(),
   note: z.array(MedicationRequestNoteSchema).optional(),
   dosageInstruction: z.array(MedicationRequestDosageInstructionSchema).optional(),
   dispenseRequest: MedicationRequestDispenseRequestSchema.optional(),
   substitution: MedicationRequestSubstitutionSchema.optional(),
+  priorPrescription: ReferenceSchema.optional(),
+  detectedIssue: z.array(ReferenceSchema).optional(),
+  eventHistory: z.array(ReferenceSchema).optional(),
 });
 
-export const MedicationRequestCreateSchema = MedicationRequestBaseSchema;
+export const MedicationRequestCreateSchema = MedicationRequestBaseSchema.superRefine(
+  requireOneOf("MedicationRequest", ["medicationReference", "medicationCodeableConcept"]),
+);
 
 export const MedicationRequestSchema = MedicationRequestBaseSchema.extend({
   id: z.string().min(1),
   meta: MetaSchema.optional(),
-});
-
-export const MedicationRequestUpdateParamsSchema = z.object({
-  id: z.string().min(1),
+  identifier: z.array(IdentifierSchema).optional(),
 });
 
 export const MedicationRequestBundleSchema = createSearchBundleSchema(MedicationRequestSchema);
@@ -212,12 +189,16 @@ export type MedicationRequestRatio = z.infer<typeof MedicationRequestRatioSchema
 export type MedicationRequestTimingRepeat = z.infer<typeof MedicationRequestTimingRepeatSchema>;
 export type MedicationRequestTiming = z.infer<typeof MedicationRequestTimingSchema>;
 export type MedicationRequestDoseAndRate = z.infer<typeof MedicationRequestDoseAndRateSchema>;
-export type MedicationRequestDosageInstruction = z.infer<typeof MedicationRequestDosageInstructionSchema>;
-export type MedicationRequestDispenseRequest = z.infer<typeof MedicationRequestDispenseRequestSchema>;
+export type MedicationRequestDosageInstruction = z.infer<
+  typeof MedicationRequestDosageInstructionSchema
+>;
+export type MedicationRequestDispenseRequest = z.infer<
+  typeof MedicationRequestDispenseRequestSchema
+>;
 export type MedicationRequestSubstitution = z.infer<typeof MedicationRequestSubstitutionSchema>;
 export type MedicationRequestNote = z.infer<typeof MedicationRequestNoteSchema>;
-export type MedicationRequestPatchOperation = z.infer<typeof MedicationRequestPatchOperationSchema>;
-export type MedicationRequestPatchInput = z.infer<typeof MedicationRequestPatchSchema>;
+export type MedicationRequestPatchOperation = ReplacePatchOperation;
+export type MedicationRequestPatchInput = ReplacePatchInput;
 export type MedicationRequest = z.infer<typeof MedicationRequestSchema>;
 export type MedicationRequestCreateInput = z.infer<typeof MedicationRequestCreateSchema>;
 export type MedicationRequestSearchParams = z.infer<typeof MedicationRequestSearchParamsSchema>;

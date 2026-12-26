@@ -1,25 +1,27 @@
 import { z } from "zod";
 
+import { createSearchBundleSchema } from "./bundle";
 import {
   CodeableConceptSchema,
-  createSearchBundleSchema,
   IdentifierSchema,
+  LogicalReferenceSchema,
   MetaSchema,
+  QuantityComparatorSchema,
   ReferenceSchema,
-} from "./common";
+} from "./data-types";
+import type { ReplacePatchInput, ReplacePatchOperation } from "./patch";
+import { RESOURCE_FIELDS } from "./resource";
+import { COMMON_SEARCH_PARAMS } from "./search-params";
 
 export const ImmunizationIdentifierSchema = IdentifierSchema.extend({
   value: z.string().min(1),
 });
 
-export const ImmunizationStatusSchema = z.enum([
-  "completed",
-  "entered-in-error",
-  "not-done",
-]);
+export const ImmunizationStatusSchema = z.enum(["completed", "entered-in-error", "not-done"]);
 
 export const ImmunizationQuantitySchema = z.object({
   value: z.union([z.number(), z.string()]),
+  comparator: QuantityComparatorSchema.optional(),
   unit: z.string().optional(),
   system: z.string().optional(),
   code: z.string().optional(),
@@ -27,7 +29,7 @@ export const ImmunizationQuantitySchema = z.object({
 
 export const ImmunizationPerformerSchema = z.object({
   function: CodeableConceptSchema.optional(),
-  actor: ReferenceSchema,
+  actor: LogicalReferenceSchema,
 });
 
 export const ImmunizationNoteSchema = z.object({
@@ -60,37 +62,32 @@ export const ImmunizationProtocolAppliedSchema = z.object({
   seriesDosesString: z.string().min(1).optional(),
 });
 
-export const ImmunizationPatchOperationSchema = z.object({
-  op: z.literal("replace"),
-  path: z.string().min(1),
-  value: z.unknown(),
-});
-
-export const ImmunizationPatchSchema = z.array(ImmunizationPatchOperationSchema).min(1);
-
 export const ImmunizationSearchParamsSchema = z
   .object({
+    ...COMMON_SEARCH_PARAMS,
+    // `encounter` is left out: SATUSEHAT ignores it and returns records of other visits and patients.
     patient: z.string().min(1).optional(),
-    encounter: z.string().min(1).optional(),
+    vaccineCode: z.string().min(1).optional(),
     date: z.string().min(1).optional(),
     status: ImmunizationStatusSchema.optional(),
     identifier: z.string().min(1).optional(),
   })
   .superRefine((value, ctx) => {
-    if (value.patient || value.encounter || value.date || value.status || value.identifier) {
+    if (value.patient || value.date || value.status || value.identifier) {
       return;
     }
 
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       message:
-        "Use at least one Immunization search parameter: patient, encounter, date, status, or identifier",
+        "Use at least one Immunization search parameter: patient, date, status, or identifier",
       path: ["patient"],
     });
   });
 
 const ImmunizationBaseObjectSchema = z.object({
   resourceType: z.literal("Immunization"),
+  ...RESOURCE_FIELDS,
   identifier: z.array(ImmunizationIdentifierSchema).optional(),
   status: ImmunizationStatusSchema,
   statusReason: CodeableConceptSchema.optional(),
@@ -102,7 +99,7 @@ const ImmunizationBaseObjectSchema = z.object({
   recorded: z.string().optional(),
   primarySource: z.boolean().optional(),
   reportOrigin: CodeableConceptSchema.optional(),
-  location: ReferenceSchema.optional(),
+  location: LogicalReferenceSchema.optional(),
   manufacturer: ReferenceSchema.optional(),
   lotNumber: z.string().min(1).optional(),
   expirationDate: z.string().optional(),
@@ -157,7 +154,11 @@ function validateImmunizationInvariants(
     const expirationDate = parseFhirDateToUtcDate(value.expirationDate);
     const occurrenceDate = parseFhirDateToUtcDate(value.occurrenceDateTime);
 
-    if (expirationDate !== undefined && occurrenceDate !== undefined && expirationDate < occurrenceDate) {
+    if (
+      expirationDate !== undefined &&
+      occurrenceDate !== undefined &&
+      expirationDate < occurrenceDate
+    ) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         message: "Immunization expirationDate cannot be before occurrenceDateTime",
@@ -179,16 +180,14 @@ function parseFhirDateToUtcDate(input: string): number | undefined {
   return Date.UTC(Number(year), Number(month) - 1, Number(day));
 }
 
-export const ImmunizationCreateSchema =
-  ImmunizationBaseObjectSchema.superRefine(validateImmunizationInvariants);
+export const ImmunizationCreateSchema = ImmunizationBaseObjectSchema.superRefine(
+  validateImmunizationInvariants,
+);
 
+// Stored immunizations may lack what submissions need, such as reasonCode.
 export const ImmunizationSchema = ImmunizationBaseObjectSchema.extend({
   id: z.string().min(1),
   meta: MetaSchema.optional(),
-}).superRefine(validateImmunizationInvariants);
-
-export const ImmunizationUpdateParamsSchema = z.object({
-  id: z.string().min(1),
 });
 
 export const ImmunizationBundleSchema = createSearchBundleSchema(ImmunizationSchema);
@@ -200,13 +199,9 @@ export type ImmunizationPerformer = z.infer<typeof ImmunizationPerformerSchema>;
 export type ImmunizationNote = z.infer<typeof ImmunizationNoteSchema>;
 export type ImmunizationEducation = z.infer<typeof ImmunizationEducationSchema>;
 export type ImmunizationReaction = z.infer<typeof ImmunizationReactionSchema>;
-export type ImmunizationProtocolApplied = z.infer<
-  typeof ImmunizationProtocolAppliedSchema
->;
-export type ImmunizationPatchOperation = z.infer<
-  typeof ImmunizationPatchOperationSchema
->;
-export type ImmunizationPatchInput = z.infer<typeof ImmunizationPatchSchema>;
+export type ImmunizationProtocolApplied = z.infer<typeof ImmunizationProtocolAppliedSchema>;
+export type ImmunizationPatchOperation = ReplacePatchOperation;
+export type ImmunizationPatchInput = ReplacePatchInput;
 export type Immunization = z.infer<typeof ImmunizationSchema>;
 export type ImmunizationCreateInput = z.infer<typeof ImmunizationCreateSchema>;
 export type ImmunizationSearchParams = z.infer<typeof ImmunizationSearchParamsSchema>;

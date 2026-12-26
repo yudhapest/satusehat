@@ -1,86 +1,42 @@
-import { z } from "zod";
-
-import { type Transport } from "../client/transport";
+import type { Transport } from "../http/transport";
 import {
+  type Encounter,
   EncounterBundleSchema,
-  EncounterSubmitSchema,
-  EncounterPatchSchema,
+  type EncounterCreateInput,
+  EncounterCreateSchema,
   EncounterSchema,
+  type EncounterSearchParams,
   EncounterSearchParamsSchema,
-  EncounterUpdateParamsSchema,
+  type EncounterSearchResponse,
+  type EncounterUpdateInput,
   EncounterUpdateSchema,
 } from "../schemas/encounter";
-import type {
+import {
+  type EverythingOperation,
+  type ResourceClient,
+  createEverythingOperation,
+  createResourceClient,
+} from "./resource-client";
+
+export type EncounterClient = ResourceClient<
   EncounterCreateInput,
-  EncounterPatchInput,
+  Encounter,
   EncounterSearchParams,
-  EncounterUpdateInput,
-} from "../schemas/encounter";
+  EncounterSearchResponse,
+  EncounterUpdateInput
+> &
+  EverythingOperation;
 
-const EncounterIdParamsSchema = z.object({
-  id: z.string().min(1),
-});
-
-export function createEncounterClient(transport: Transport) {
+export function createEncounterClient(transport: Transport): EncounterClient {
   return {
-    create(input: EncounterCreateInput, signal?: AbortSignal) {
-      return transport.request({
-        method: "POST",
-        path: "/Encounter",
-        body: input,
-        bodySchema: EncounterSubmitSchema,
-        responseSchema: EncounterSchema,
-        ...(signal ? { signal } : {}),
-      });
-    },
-
-    getById(input: { id: string; signal?: AbortSignal }) {
-      const parsed = EncounterIdParamsSchema.parse({ id: input.id });
-
-      return transport.request({
-        method: "GET",
-        path: `/Encounter/${parsed.id}`,
-        responseSchema: EncounterSchema,
-        ...(input.signal ? { signal: input.signal } : {}),
-      });
-    },
-
-    search(input: EncounterSearchParams, signal?: AbortSignal) {
-      return transport.request({
-        method: "GET",
-        path: "/Encounter",
-        query: input,
-        querySchema: EncounterSearchParamsSchema,
-        responseSchema: EncounterBundleSchema,
-        ...(signal ? { signal } : {}),
-      });
-    },
-
-    patch(input: { id: string; body: EncounterPatchInput; signal?: AbortSignal }) {
-      const params = EncounterUpdateParamsSchema.parse({ id: input.id });
-
-      return transport.request({
-        method: "PATCH",
-        path: `/Encounter/${params.id}`,
-        body: input.body,
-        bodySchema: EncounterPatchSchema,
-        responseSchema: EncounterSchema,
-        ...(input.signal ? { signal: input.signal } : {}),
-      });
-    },
-
-    update(input: { id: string; body: EncounterUpdateInput; signal?: AbortSignal }) {
-      const params = EncounterUpdateParamsSchema.parse({ id: input.id });
-
-      return transport.request({
-        method: "PUT",
-        path: `/Encounter/${params.id}`,
-        body: input.body,
-        bodySchema: EncounterUpdateSchema,
-        resourceId: params.id,
-        responseSchema: EncounterSchema,
-        ...(input.signal ? { signal: input.signal } : {}),
-      });
-    },
+    ...createResourceClient(transport, {
+      resourceType: "Encounter",
+      createSchema: EncounterCreateSchema,
+      updateSchema: EncounterUpdateSchema,
+      resourceSchema: EncounterSchema,
+      bundleSchema: EncounterBundleSchema,
+      searchParamsSchema: EncounterSearchParamsSchema,
+    }),
+    everything: createEverythingOperation(transport, "Encounter"),
   };
 }

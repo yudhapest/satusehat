@@ -1,13 +1,17 @@
 import { z } from "zod";
 
+import { createSearchBundleSchema } from "./bundle";
 import {
   CodeableConceptSchema,
-  createSearchBundleSchema,
   IdentifierSchema,
   MetaSchema,
   PeriodSchema,
+  QuantityComparatorSchema,
   ReferenceSchema,
-} from "./common";
+} from "./data-types";
+import type { ReplacePatchInput, ReplacePatchOperation } from "./patch";
+import { RESOURCE_FIELDS } from "./resource";
+import { COMMON_SEARCH_PARAMS } from "./search-params";
 
 export const CarePlanIdentifierSchema = IdentifierSchema.extend({
   value: z.string().min(1).optional(),
@@ -23,12 +27,7 @@ export const CarePlanStatusSchema = z.enum([
   "unknown",
 ]);
 
-export const CarePlanIntentSchema = z.enum([
-  "proposal",
-  "plan",
-  "order",
-  "option",
-]);
+export const CarePlanIntentSchema = z.enum(["proposal", "plan", "order", "option"]);
 
 export const CarePlanActivityStatusSchema = z.enum([
   "not-started",
@@ -44,6 +43,7 @@ export const CarePlanActivityStatusSchema = z.enum([
 
 export const CarePlanQuantitySchema = z.object({
   value: z.union([z.number(), z.string()]),
+  comparator: QuantityComparatorSchema.optional(),
   unit: z.string().optional(),
   system: z.string().optional(),
   code: z.string().optional(),
@@ -88,28 +88,28 @@ export const CarePlanActivitySchema = z
     detail: CarePlanActivityDetailSchema.optional(),
   })
   .superRefine((value, ctx) => {
-    if (value.reference || value.detail) {
+    if (
+      value.reference ||
+      value.detail ||
+      value.outcomeCodeableConcept?.length ||
+      value.outcomeReference?.length ||
+      value.progress?.length
+    ) {
       return;
     }
 
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
-      message: 'CarePlan.activity requires either "reference" or "detail"',
+      message: 'CarePlan.activity requires "reference", "detail", an outcome, or "progress"',
       path: ["detail"],
     });
   });
 
-export const CarePlanPatchOperationSchema = z.object({
-  op: z.literal("replace"),
-  path: z.string().min(1),
-  value: z.unknown(),
-});
-
-export const CarePlanPatchSchema = z.array(CarePlanPatchOperationSchema).min(1);
-
-const CarePlanSearchParamsObjectSchema = z.object({
+const CarePlanSearchParamsObjectSchema = z.strictObject({
+  ...COMMON_SEARCH_PARAMS,
   patient: z.string().min(1).optional(),
   subject: z.string().min(1).optional(),
+  category: z.string().min(1).optional(),
   encounter: z.guid().optional(),
 });
 
@@ -138,23 +138,26 @@ export const CarePlanSearchParamsSchema = CarePlanSearchParamsObjectSchema.super
 
 export const CarePlanNormalizedSearchParamsSchema = z
   .object({
-    patient: z.string().min(1).optional(),
+    ...COMMON_SEARCH_PARAMS,
+    subject: z.string().min(1).optional(),
+    category: z.string().min(1).optional(),
     encounter: z.guid().optional(),
   })
   .superRefine((value, ctx) => {
-    if (value.patient || value.encounter) {
+    if (value.subject || value.encounter) {
       return;
     }
 
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
-      message: "Use at least one CarePlan search parameter: patient or encounter",
-      path: ["patient"],
+      message: "Use at least one CarePlan search parameter: subject or encounter",
+      path: ["subject"],
     });
   });
 
 const CarePlanBaseObjectSchema = z.object({
   resourceType: z.literal("CarePlan"),
+  ...RESOURCE_FIELDS,
   identifier: z.array(CarePlanIdentifierSchema).optional(),
   instantiatesCanonical: z.array(z.string().min(1)).optional(),
   instantiatesUri: z.array(z.string().min(1)).optional(),
@@ -185,10 +188,7 @@ export const CarePlanCreateSchema = CarePlanBaseObjectSchema;
 export const CarePlanSchema = CarePlanBaseObjectSchema.extend({
   id: z.string().min(1),
   meta: MetaSchema.optional(),
-});
-
-export const CarePlanUpdateParamsSchema = z.object({
-  id: z.string().min(1),
+  category: z.array(CodeableConceptSchema).optional(),
 });
 
 export const CarePlanBundleSchema = createSearchBundleSchema(CarePlanSchema);
@@ -201,8 +201,8 @@ export type CarePlanQuantity = z.infer<typeof CarePlanQuantitySchema>;
 export type CarePlanAnnotation = z.infer<typeof CarePlanAnnotationSchema>;
 export type CarePlanActivityDetail = z.infer<typeof CarePlanActivityDetailSchema>;
 export type CarePlanActivity = z.infer<typeof CarePlanActivitySchema>;
-export type CarePlanPatchOperation = z.infer<typeof CarePlanPatchOperationSchema>;
-export type CarePlanPatchInput = z.infer<typeof CarePlanPatchSchema>;
+export type CarePlanPatchOperation = ReplacePatchOperation;
+export type CarePlanPatchInput = ReplacePatchInput;
 export type CarePlan = z.infer<typeof CarePlanSchema>;
 export type CarePlanCreateInput = z.infer<typeof CarePlanCreateSchema>;
 export type CarePlanSearchParams = z.infer<typeof CarePlanSearchParamsSchema>;

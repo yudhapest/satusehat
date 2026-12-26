@@ -1,22 +1,26 @@
 import { z } from "zod";
 
 import {
-  CodeableConceptSchema,
-  CodingSchema,
-  createSearchBundleSchema,
-  IdentifierSchema,
-  MetaSchema,
-  PeriodSchema,
-  ReferenceSchema,
-} from "./common";
-import {
   ENCOUNTER_ADMIT_SOURCE_SYSTEMS,
   ENCOUNTER_DISCHARGE_DISPOSITION_SYSTEMS,
   ENCOUNTER_INPATIENT_SERVICE_CLASSES,
   ENCOUNTER_SERVICE_CLASS_EXTENSION_URL,
   ENCOUNTER_SERVICE_CLASS_SYSTEMS,
   ENCOUNTER_UPGRADE_CLASS_SYSTEM,
-} from "./encounter-terminology";
+} from "../terminology/encounter";
+import { createSearchBundleSchema } from "./bundle";
+import {
+  CodeableConceptSchema,
+  CodingSchema,
+  IdentifierSchema,
+  MetaSchema,
+  PeriodSchema,
+  QuantityComparatorSchema,
+  ReferenceSchema,
+} from "./data-types";
+import type { ReplacePatchInput, ReplacePatchOperation } from "./patch";
+import { createOfficialIdentifiersSchema, RESOURCE_FIELDS } from "./resource";
+import { DateParamSchema, COMMON_SEARCH_PARAMS } from "./search-params";
 
 export const EncounterIdentifierSchema = IdentifierSchema.extend({
   system: z
@@ -75,7 +79,7 @@ export const EncounterParticipantSchema = z.object({
 export const EncounterDiagnosisSchema = z.object({
   condition: ReferenceSchema,
   use: EncounterRequiredCodeableConceptSchema,
-  rank: z.number().int().positive(),
+  rank: z.number().int().positive().optional(),
 });
 
 export const EncounterHospitalizationLocationReferenceSchema = ReferenceSchema.extend({
@@ -112,25 +116,27 @@ export const EncounterHospitalizationSchema = z.object({
   origin: EncounterHospitalizationLocationReferenceSchema.optional(),
   admitSource: EncounterAdmitSourceSchema.optional(),
   reAdmission: CodeableConceptSchema.optional(),
+  specialCourtesy: z.array(CodeableConceptSchema).optional(),
   dietPreference: z.array(CodeableConceptSchema).optional(),
   specialArrangement: z.array(CodeableConceptSchema).optional(),
   destination: EncounterHospitalizationLocationReferenceSchema.optional(),
   dischargeDisposition: EncounterDischargeDispositionSchema.optional(),
 });
 
-const codeableConceptWithSystem = <TSystem extends z.ZodType<string>>(system: TSystem) =>
-  CodeableConceptSchema.extend({
+function createCodeableConceptSchema<TSystem extends z.ZodType<string>>(system: TSystem) {
+  return CodeableConceptSchema.extend({
     coding: z.array(CodingSchema.extend({ system, code: z.string().min(1) })).min(1),
   });
+}
 
 export const EncounterLocationServiceClassValueSchema = z.object({
   url: z.literal("value"),
-  valueCodeableConcept: codeableConceptWithSystem(z.enum(ENCOUNTER_SERVICE_CLASS_SYSTEMS)),
+  valueCodeableConcept: createCodeableConceptSchema(z.enum(ENCOUNTER_SERVICE_CLASS_SYSTEMS)),
 });
 
 export const EncounterLocationUpgradeClassIndicatorSchema = z.object({
   url: z.literal("upgradeClassIndicator"),
-  valueCodeableConcept: codeableConceptWithSystem(z.literal(ENCOUNTER_UPGRADE_CLASS_SYSTEM)),
+  valueCodeableConcept: createCodeableConceptSchema(z.literal(ENCOUNTER_UPGRADE_CLASS_SYSTEM)),
 });
 
 export const EncounterLocationServiceClassExtensionSchema = z
@@ -177,33 +183,43 @@ export const EncounterLocationSchema = z.object({
 
 export const EncounterDurationSchema = z.object({
   value: z.number(),
+  comparator: QuantityComparatorSchema.optional(),
   unit: z.string().optional(),
   system: z.string().optional(),
   code: z.string().optional(),
 });
 
-export const EncounterPatchOperationSchema = z.object({
-  op: z.literal("replace"),
-  path: z.string().min(1),
-  value: z.unknown(),
-});
-
-export const EncounterPatchSchema = z.array(EncounterPatchOperationSchema).min(1);
-
-export const EncounterSearchParamsSchema = z.object({
-  subject: z.string().min(1),
-});
+export const EncounterSearchParamsSchema = z
+  .object({
+    ...COMMON_SEARCH_PARAMS,
+    subject: z.string().min(1).optional(),
+    identifier: z.string().min(1).optional(),
+    "service-provider": z.string().min(1).optional(),
+    date: DateParamSchema.optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (!value.subject && !value.identifier && !value["service-provider"]) {
+      ctx.addIssue({
+        code: "custom",
+        message:
+          "Use at least one Encounter search parameter: subject, identifier, or service-provider",
+        path: ["subject"],
+      });
+    }
+  });
 
 export const EncounterExtensionSchema = z.object({ url: z.string().min(1) }).passthrough();
 
 export const EncounterBaseSchema = z.object({
   resourceType: z.literal("Encounter"),
+  ...RESOURCE_FIELDS,
   extension: z.array(EncounterExtensionSchema).optional(),
-  identifier: z.array(EncounterIdentifierSchema).min(1),
+  identifier: createOfficialIdentifiersSchema(EncounterIdentifierSchema).min(1),
   status: EncounterStatusSchema,
   statusHistory: z.array(EncounterStatusHistorySchema).min(1),
   class: EncounterClassSchema,
-  classHistory: z.array(EncounterClassHistorySchema).min(1),
+  // Mandatory only when the class changes, for example IGD to observation.
+  classHistory: z.array(EncounterClassHistorySchema).min(1).optional(),
   type: z.array(CodeableConceptSchema).optional(),
   serviceType: CodeableConceptSchema.optional(),
   priority: CodeableConceptSchema.optional(),
@@ -216,6 +232,7 @@ export const EncounterBaseSchema = z.object({
   reasonCode: z.array(EncounterRequiredCodeableConceptSchema).min(1).optional(),
   reasonReference: z.array(ReferenceSchema).optional(),
   diagnosis: z.array(EncounterDiagnosisSchema).min(1).optional(),
+  appointment: z.array(ReferenceSchema).optional(),
   account: z.array(ReferenceSchema).optional(),
   hospitalization: EncounterHospitalizationSchema.optional(),
   location: z.array(EncounterLocationSchema).min(1),
@@ -328,7 +345,7 @@ function validateEncounterSubmission(
   encounter.statusHistory.forEach((entry, index) => {
     if (!entry.period.end) openPeriods.push(["statusHistory", index, "period", "end"]);
   });
-  encounter.classHistory.forEach((entry, index) => {
+  encounter.classHistory?.forEach((entry, index) => {
     if (!entry.period.end) openPeriods.push(["classHistory", index, "period", "end"]);
   });
 
@@ -351,6 +368,7 @@ const GUIDE_REQUIREMENTS: Record<
     participantIndividual: boolean;
     dischargeDisposition: boolean;
     serviceClass?: readonly string[];
+    upgradeClass?: readonly string[];
   }
 > = {
   AMB: {
@@ -365,6 +383,7 @@ const GUIDE_REQUIREMENTS: Record<
     participantIndividual: false,
     dischargeDisposition: true,
     serviceClass: ["reguler"],
+    upgradeClass: ["kelas-tetap"],
   },
   IMP: {
     guide: "Rawat Inap",
@@ -406,18 +425,35 @@ function validateEncounterGuideRequirements(
       const serviceClass = location.extension?.find(
         (extension) => extension.url === ENCOUNTER_SERVICE_CLASS_EXTENSION_URL,
       );
-      const code = EncounterLocationServiceClassExtensionSchema.safeParse(
-        serviceClass,
-      ).data?.extension.find((entry) => entry.url === "value")?.valueCodeableConcept.coding[0]
-        ?.code;
+      const entries =
+        EncounterLocationServiceClassExtensionSchema.safeParse(serviceClass).data?.extension;
+      const codeOf = (url: "value" | "upgradeClassIndicator") =>
+        entries?.find((entry) => entry.url === url)?.valueCodeableConcept.coding[0]?.code;
+      const code = codeOf("value");
+      const upgradeCode = codeOf("upgradeClassIndicator");
 
       if (!code) {
         issue("Encounter.location needs the ServiceClass extension", ["location", index]);
-      } else if (!rules.serviceClass?.includes(code)) {
+        return;
+      }
+
+      if (!rules.serviceClass?.includes(code)) {
         issue(`Encounter.location service class must be ${rules.serviceClass?.join(" or ")}`, [
           "location",
           index,
         ]);
+      }
+
+      if (rules.upgradeClass && !upgradeCode) {
+        issue("Encounter.location needs the ServiceClass upgradeClassIndicator", [
+          "location",
+          index,
+        ]);
+      } else if (upgradeCode && rules.upgradeClass && !rules.upgradeClass.includes(upgradeCode)) {
+        issue(
+          `Encounter.location upgradeClassIndicator must be ${rules.upgradeClass.join(" or ")}`,
+          ["location", index],
+        );
       }
     });
   }
@@ -439,25 +475,49 @@ function validateEncounterGuideRequirements(
 }
 
 // Drafts built by EncounterBuilder (structure and finished/period rules).
-export const EncounterCreateSchema = EncounterBaseSchema.superRefine(validateEncounterSubmission);
+export const EncounterDraftSchema = EncounterBaseSchema.superRefine(validateEncounterSubmission);
 
 // What client.encounter.create sends: drafts plus the per-guide mandatory elements.
-export const EncounterSubmitSchema = EncounterBaseSchema.superRefine(
+export const EncounterCreateSchema = EncounterBaseSchema.superRefine(
   validateEncounterSubmission,
 ).superRefine(validateEncounterGuideRequirements);
 
-export const EncounterSchema = EncounterBaseSchema.extend({
+const STORED_ENCOUNTER_FIELDS = {
   id: z.string().min(1),
   meta: MetaSchema.optional(),
+};
+
+// Stored encounters may come from other systems, so elements the guides mark as optional are read
+// leniently (missing diagnosis use/rank, text-only concepts). One incomplete encounter must not
+// fail a whole search. Submissions stay strict.
+export const EncounterSchema = EncounterBaseSchema.extend({
+  ...STORED_ENCOUNTER_FIELDS,
+  identifier: z.array(IdentifierSchema).optional(),
+  statusHistory: z.array(EncounterStatusHistorySchema).optional(),
+  participant: z
+    .array(EncounterParticipantSchema.extend({ type: z.array(CodeableConceptSchema).optional() }))
+    .optional(),
+  reasonCode: z.array(CodeableConceptSchema).optional(),
+  diagnosis: z
+    .array(
+      z.object({
+        condition: ReferenceSchema,
+        use: CodeableConceptSchema.optional(),
+        rank: z.number().optional(),
+      }),
+    )
+    .optional(),
+  hospitalization: EncounterHospitalizationSchema.extend({
+    origin: ReferenceSchema.optional(),
+    admitSource: CodeableConceptSchema.optional(),
+    destination: ReferenceSchema.optional(),
+    dischargeDisposition: CodeableConceptSchema.optional(),
+  }).optional(),
 });
 
-export const EncounterUpdateSchema = EncounterSchema.superRefine(
-  validateEncounterSubmission,
-).superRefine(validateEncounterGuideRequirements);
-
-export const EncounterUpdateParamsSchema = z.object({
-  id: z.string().min(1),
-});
+export const EncounterUpdateSchema = EncounterBaseSchema.extend(STORED_ENCOUNTER_FIELDS)
+  .superRefine(validateEncounterSubmission)
+  .superRefine(validateEncounterGuideRequirements);
 
 export const EncounterBundleSchema = createSearchBundleSchema(EncounterSchema);
 
@@ -492,10 +552,10 @@ export type EncounterLocationServiceClassExtension = z.infer<
 export type EncounterLocationExtension = z.infer<typeof EncounterLocationExtensionSchema>;
 export type EncounterLocation = z.infer<typeof EncounterLocationSchema>;
 export type EncounterDuration = z.infer<typeof EncounterDurationSchema>;
-export type EncounterPatchOperation = z.infer<typeof EncounterPatchOperationSchema>;
-export type EncounterPatchInput = z.infer<typeof EncounterPatchSchema>;
+export type EncounterPatchOperation = ReplacePatchOperation;
+export type EncounterPatchInput = ReplacePatchInput;
 export type Encounter = z.infer<typeof EncounterSchema>;
-export type EncounterCreateInput = z.infer<typeof EncounterCreateSchema>;
+export type EncounterCreateInput = z.infer<typeof EncounterDraftSchema>;
 export type EncounterUpdateInput = z.infer<typeof EncounterSchema>;
 export type EncounterSearchParams = z.infer<typeof EncounterSearchParamsSchema>;
 export type EncounterSearchResponse = z.infer<typeof EncounterBundleSchema>;

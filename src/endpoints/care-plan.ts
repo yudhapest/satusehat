@@ -1,51 +1,38 @@
-import { z } from "zod";
-
-import { type Transport } from "../client/transport";
 import { SatuSehatValidationError } from "../core/errors";
+import type { Transport } from "../http/transport";
 import {
+  type CarePlan,
   CarePlanBundleSchema,
+  type CarePlanCreateInput,
   CarePlanCreateSchema,
   CarePlanNormalizedSearchParamsSchema,
-  CarePlanPatchSchema,
   CarePlanSchema,
+  type CarePlanSearchParams,
   CarePlanSearchParamsSchema,
-  CarePlanUpdateParamsSchema,
+  type CarePlanSearchResponse,
 } from "../schemas/care-plan";
-import type {
+import { type ResourceClient, createResourceClient } from "./resource-client";
+
+export type CarePlanClient = ResourceClient<
   CarePlanCreateInput,
-  CarePlanPatchInput,
+  CarePlan,
   CarePlanSearchParams,
-} from "../schemas/care-plan";
+  CarePlanSearchResponse
+>;
 
-const CarePlanIdParamsSchema = z.object({
-  id: z.string().min(1),
-});
+export function createCarePlanClient(transport: Transport): CarePlanClient {
+  const client = createResourceClient(transport, {
+    resourceType: "CarePlan",
+    createSchema: CarePlanCreateSchema,
+    resourceSchema: CarePlanSchema,
+    bundleSchema: CarePlanBundleSchema,
+    searchParamsSchema: CarePlanNormalizedSearchParamsSchema,
+  });
 
-export function createCarePlanClient(transport: Transport) {
   return {
-    create(input: CarePlanCreateInput, signal?: AbortSignal) {
-      return transport.request({
-        method: "POST",
-        path: "/CarePlan",
-        body: input,
-        bodySchema: CarePlanCreateSchema,
-        responseSchema: CarePlanSchema,
-        ...(signal ? { signal } : {}),
-      });
-    },
+    ...client,
 
-    getById(input: { id: string; signal?: AbortSignal }) {
-      const parsed = CarePlanIdParamsSchema.parse({ id: input.id });
-
-      return transport.request({
-        method: "GET",
-        path: `/CarePlan/${parsed.id}`,
-        responseSchema: CarePlanSchema,
-        ...(input.signal ? { signal: input.signal } : {}),
-      });
-    },
-
-    search(input: CarePlanSearchParams, signal?: AbortSignal) {
+    async search(input, signal) {
       const query = CarePlanSearchParamsSchema.safeParse(input);
 
       if (!query.success) {
@@ -55,55 +42,14 @@ export function createCarePlanClient(transport: Transport) {
         );
       }
 
-      const normalizedQuery = query.data.patient
-        ? {
-            patient: query.data.patient,
-            ...(query.data.encounter ? { encounter: query.data.encounter } : {}),
-          }
-        : query.data.subject
-          ? {
-              patient: query.data.subject,
-              ...(query.data.encounter ? { encounter: query.data.encounter } : {}),
-            }
-          : {
-              ...(query.data.encounter ? { encounter: query.data.encounter } : {}),
-            };
+      // The server rejects "patient" ("Missing query parameters: subject"), so it is only an alias.
+      const { patient, ...params } = query.data;
+      const value = params.subject ?? patient;
 
-      return transport.request({
-        method: "GET",
-        path: "/CarePlan",
-        query: normalizedQuery,
-        querySchema: CarePlanNormalizedSearchParamsSchema,
-        responseSchema: CarePlanBundleSchema,
-        ...(signal ? { signal } : {}),
-      });
-    },
-
-    patch(input: { id: string; body: CarePlanPatchInput; signal?: AbortSignal }) {
-      const params = CarePlanUpdateParamsSchema.parse({ id: input.id });
-
-      return transport.request({
-        method: "PATCH",
-        path: `/CarePlan/${params.id}`,
-        body: input.body,
-        bodySchema: CarePlanPatchSchema,
-        responseSchema: CarePlanSchema,
-        ...(input.signal ? { signal: input.signal } : {}),
-      });
-    },
-
-    update(input: { id: string; body: CarePlanCreateInput; signal?: AbortSignal }) {
-      const params = CarePlanUpdateParamsSchema.parse({ id: input.id });
-
-      return transport.request({
-        method: "PUT",
-        path: `/CarePlan/${params.id}`,
-        body: input.body,
-        bodySchema: CarePlanCreateSchema,
-        resourceId: params.id,
-        responseSchema: CarePlanSchema,
-        ...(input.signal ? { signal: input.signal } : {}),
-      });
+      return client.search(
+        { ...params, ...(value ? { subject: value } : {}) } as Parameters<typeof client.search>[0],
+        signal,
+      );
     },
   };
 }

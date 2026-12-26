@@ -102,7 +102,7 @@ describe("medication endpoint", () => {
     });
 
     expect(medication.id).toBe("4a6d884b-8d4b-4e16-b192-6416502d0999");
-    expect(medication.extension[0]?.valueCodeableConcept.coding[0]?.code).toBe("NC");
+    expect(medication.extension?.[0]?.valueCodeableConcept?.coding?.[0]?.code).toBe("NC");
   });
 
   test("posts a validated medication resource", async () => {
@@ -131,7 +131,7 @@ describe("medication endpoint", () => {
 
     expect((capturedBody as { resourceType: string }).resourceType).toBe("Medication");
     expect(medication.id).toBe("4a6d884b-8d4b-4e16-b192-6416502d0999");
-    expect(medication.code?.coding[0]?.code).toBe("93001002");
+    expect(medication.code?.coding?.[0]?.code).toBe("93001002");
   });
 
   test("patches medication with replace operations", async () => {

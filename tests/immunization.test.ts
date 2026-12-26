@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 
-import { createSatuSehatClient, SatuSehatValidationError } from "../src";
 import type { ImmunizationCreateInput } from "../src";
+import { SatuSehatValidationError, createSatuSehatClient } from "../src";
 import { expect } from "./helpers/expect";
 
 const immunizationPayload: ImmunizationCreateInput = {
@@ -95,8 +95,7 @@ const immunizationPayload: ImmunizationCreateInput = {
             {
               system: "http://hl7.org/fhir/sid/icd-10",
               code: "B16.9",
-              display:
-                "Acute hepatitis B without delta-agent and without hepatic coma",
+              display: "Acute hepatitis B without delta-agent and without hepatic coma",
             },
           ],
         },
@@ -123,13 +122,13 @@ describe("immunization endpoint", () => {
     );
   });
 
-  test("searches immunization by patient and encounter", async () => {
+  test("searches immunization by patient and date", async () => {
     const client = createSatuSehatClient({
       accessToken: "test-token",
       fetch: async (input) => {
         const url = String(input);
         expect(url).toContain("patient=100000030009");
-        expect(url).toContain("encounter=4f735a03-128b-464d-bf91-e6eacdf1c38f");
+        expect(url).toContain("date=2022-01-11");
 
         return new Response(
           JSON.stringify({
@@ -154,13 +153,11 @@ describe("immunization endpoint", () => {
 
     const result = await client.immunization.search({
       patient: "100000030009",
-      encounter: "4f735a03-128b-464d-bf91-e6eacdf1c38f",
+      date: "2022-01-11",
     });
 
     expect(result.total).toBe(1);
-    expect(result.entry?.[0]?.resource.id).toBe(
-      "a9f62a9f-5a1a-4d60-94fd-7d018df7963c",
-    );
+    expect(result.entry?.[0]?.resource.id).toBe("a9f62a9f-5a1a-4d60-94fd-7d018df7963c");
     expect(result.entry?.[0]?.resource.status).toBe("completed");
   });
 

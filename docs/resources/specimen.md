@@ -19,12 +19,16 @@ Dokumentasi resmi SATUSEHAT yang menjadi acuan:
 
 Saat ini query yang dimodelkan adalah:
 
+- `identifier`
+- `request`
 - `subject`
 - `collector`
 - `collected`
 
 Mode search yang didukung:
 
+- `identifier`
+- `request`
 - `subject`
 - `subject` + `collector`
 - `subject` + `collected`
@@ -37,6 +41,10 @@ const result = await client.specimen.search({
 ```
 
 Field `collected` divalidasi dengan format tanggal `YYYY-MM-DD`.
+
+`request` adalah parameter resmi, tetapi server staging mengabaikannya dan mengembalikan spesimen pasien
+lain. SDK membuang hasil yang `request`-nya tidak cocok. Bila data sangat banyak, spesimen yang dicari
+bisa berada di luar halaman pertama, jadi `identifier` lebih aman.
 
 ## Get By ID
 

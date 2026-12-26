@@ -1,84 +1,29 @@
-import { z } from "zod";
-
-import { type Transport } from "../client/transport";
+import type { Transport } from "../http/transport";
 import {
+  type MedicationRequest,
   MedicationRequestBundleSchema,
+  type MedicationRequestCreateInput,
   MedicationRequestCreateSchema,
-  MedicationRequestPatchSchema,
   MedicationRequestSchema,
+  type MedicationRequestSearchParams,
   MedicationRequestSearchParamsSchema,
-  MedicationRequestUpdateParamsSchema,
+  type MedicationRequestSearchResponse,
 } from "../schemas/medication-request";
-import type {
+import { type ResourceClient, createResourceClient } from "./resource-client";
+
+export type MedicationRequestClient = ResourceClient<
   MedicationRequestCreateInput,
-  MedicationRequestPatchInput,
+  MedicationRequest,
   MedicationRequestSearchParams,
-} from "../schemas/medication-request";
+  MedicationRequestSearchResponse
+>;
 
-const MedicationRequestIdParamsSchema = z.object({
-  id: z.string().min(1),
-});
-
-export function createMedicationRequestClient(transport: Transport) {
-  return {
-    create(input: MedicationRequestCreateInput, signal?: AbortSignal) {
-      return transport.request({
-        method: "POST",
-        path: "/MedicationRequest",
-        body: input,
-        bodySchema: MedicationRequestCreateSchema,
-        responseSchema: MedicationRequestSchema,
-        ...(signal ? { signal } : {}),
-      });
-    },
-
-    getById(input: { id: string; signal?: AbortSignal }) {
-      const parsed = MedicationRequestIdParamsSchema.parse({ id: input.id });
-
-      return transport.request({
-        method: "GET",
-        path: `/MedicationRequest/${parsed.id}`,
-        responseSchema: MedicationRequestSchema,
-        ...(input.signal ? { signal: input.signal } : {}),
-      });
-    },
-
-    search(input: MedicationRequestSearchParams, signal?: AbortSignal) {
-      return transport.request({
-        method: "GET",
-        path: "/MedicationRequest",
-        query: input,
-        querySchema: MedicationRequestSearchParamsSchema,
-        responseSchema: MedicationRequestBundleSchema,
-        ...(signal ? { signal } : {}),
-      });
-    },
-
-    patch(input: { id: string; body: MedicationRequestPatchInput; signal?: AbortSignal }) {
-      const params = MedicationRequestUpdateParamsSchema.parse({ id: input.id });
-
-      return transport.request({
-        method: "PATCH",
-        path: `/MedicationRequest/${params.id}`,
-        body: input.body,
-        bodySchema: MedicationRequestPatchSchema,
-        responseSchema: MedicationRequestSchema,
-        ...(input.signal ? { signal: input.signal } : {}),
-      });
-    },
-
-    update(input: { id: string; body: MedicationRequestCreateInput; signal?: AbortSignal }) {
-      const params = MedicationRequestUpdateParamsSchema.parse({ id: input.id });
-
-      return transport.request({
-        method: "PUT",
-        path: `/MedicationRequest/${params.id}`,
-        body: input.body,
-        bodySchema: MedicationRequestCreateSchema,
-        resourceId: params.id,
-        responseSchema: MedicationRequestSchema,
-        ...(input.signal ? { signal: input.signal } : {}),
-      });
-    },
-  };
+export function createMedicationRequestClient(transport: Transport): MedicationRequestClient {
+  return createResourceClient(transport, {
+    resourceType: "MedicationRequest",
+    createSchema: MedicationRequestCreateSchema,
+    resourceSchema: MedicationRequestSchema,
+    bundleSchema: MedicationRequestBundleSchema,
+    searchParamsSchema: MedicationRequestSearchParamsSchema,
+  });
 }

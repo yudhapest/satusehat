@@ -21,20 +21,15 @@ Saat ini query yang dimodelkan adalah:
 - `subject`
 - `encounter`
 - `identifier`
+- `performer`, `requester`, `category`, `status`, `occurrence`
 
-Mode search yang didukung:
+Minimal satu dari `subject`, `encounter`, `identifier`, atau `performer`.
 
-- `subject` dan/atau `encounter`
-- `subject` + `identifier`
-
-Format `identifier` yang dimodelkan:
-
-`http://sys-ids.kemkes.go.id/img-accession-no/{subject}|{accession_number}`
+`identifier` memakai format `{system}|{value}`, misalnya nomor rujukan (`http://sys-ids.kemkes.go.id/referral-number|2000000115`) atau accession number (`http://sys-ids.kemkes.go.id/acsn/{organization-ihs-number}|{accession-number}`).
 
 ```ts
 const result = await client.serviceRequest.search({
-  subject: "100000030009",
-  identifier: "http://sys-ids.kemkes.go.id/img-accession-no/100000030009|CR.221005.002",
+  identifier: "http://sys-ids.kemkes.go.id/acsn/10000004|21120054",
 });
 ```
 
@@ -171,3 +166,20 @@ const updated = await client.serviceRequest.patch({
 
 - Search `ServiceRequest` di SDK ini mengikuti parameter resmi SATUSEHAT yaitu `subject`, `encounter`, dan `identifier`.
 - Resource ini menjadi pasangan alami untuk `Observation` dan sebagian `MedicationRequest`/alur order pelayanan. Kalau nanti dibutuhkan, kita bisa tambah helper use case lab atau imaging di atas schema ini.
+
+## Surat Perintah Rawat Inap
+
+Bila rencana tindak lanjutnya rawat inap, panduan meminta `ServiceRequest` kedua khusus Surat Perintah Rawat Inap. `INPATIENT_ADMISSION_ORDER` berisi `category` dan `code` resminya:
+
+```ts
+await client.serviceRequest.create({
+  resourceType: "ServiceRequest",
+  status: "active",
+  intent: "order",
+  ...INPATIENT_ADMISSION_ORDER,
+  subject: { reference: "Patient/100000030009" },
+  encounter: { reference: "Encounter/2b2d0a3e-082a-4fe9-ae13-da9c3b5e422f" },
+});
+```
+
+`contained` juga didukung, misalnya identitas pasien untuk MWL di DICOM Router.

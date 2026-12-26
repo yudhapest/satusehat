@@ -1,11 +1,7 @@
 import { describe, test } from "node:test";
 
-import {
-  createSatuSehatClient,
-  SatuSehatApiError,
-  SatuSehatValidationError,
-} from "../src";
 import type { QuestionnaireResponseCreateInput } from "../src";
+import { SatuSehatApiError, SatuSehatValidationError, createSatuSehatClient } from "../src";
 import { expect } from "./helpers/expect";
 
 const questionnaireResponsePayload: QuestionnaireResponseCreateInput = {
@@ -57,9 +53,9 @@ describe("questionnaireResponse endpoint", () => {
         }),
     });
 
-    await expect(client.questionnaireResponse.search({ patient: "100000030009" } as never)).rejects.toBeInstanceOf(
-      SatuSehatValidationError,
-    );
+    await expect(
+      client.questionnaireResponse.search({ patient: "100000030009" } as never),
+    ).rejects.toBeInstanceOf(SatuSehatValidationError);
   });
 
   test("searches questionnaire response by patient and encounter", async () => {

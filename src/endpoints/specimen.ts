@@ -1,84 +1,62 @@
-import { z } from "zod";
-
-import { type Transport } from "../client/transport";
+import type { Transport } from "../http/transport";
 import {
+  type Specimen,
   SpecimenBundleSchema,
+  type SpecimenCreateInput,
   SpecimenCreateSchema,
-  SpecimenPatchSchema,
   SpecimenSchema,
+  type SpecimenSearchParams,
   SpecimenSearchParamsSchema,
-  SpecimenUpdateParamsSchema,
+  type SpecimenSearchResponse,
 } from "../schemas/specimen";
-import type {
+import { type ResourceClient, createResourceClient } from "./resource-client";
+
+export type SpecimenClient = ResourceClient<
   SpecimenCreateInput,
-  SpecimenPatchInput,
+  Specimen,
   SpecimenSearchParams,
-} from "../schemas/specimen";
+  SpecimenSearchResponse
+>;
 
-const SpecimenIdParamsSchema = z.object({
-  id: z.string().min(1),
-});
+function getReferenceId(reference: string): string | undefined {
+  return reference.split("/").pop();
+}
 
-export function createSpecimenClient(transport: Transport) {
+// `request` is an official search parameter, but staging was seen to ignore it and to return
+// specimens of other patients.
+function keepSpecimensOfRequest(
+  bundle: SpecimenSearchResponse,
+  request: string,
+): SpecimenSearchResponse {
+  // FHIR joins alternatives with a comma.
+  const requestIds = new Set(request.split(",").map(getReferenceId));
+  const entry = bundle.entry?.filter((item) =>
+    item.resource.request?.some(({ reference }) => requestIds.has(getReferenceId(reference))),
+  );
+
+  if (!entry || entry.length === bundle.entry?.length) {
+    return bundle;
+  }
+
+  return { ...bundle, entry, total: entry.length };
+}
+
+export function createSpecimenClient(transport: Transport): SpecimenClient {
+  const client = createResourceClient(transport, {
+    resourceType: "Specimen",
+    createSchema: SpecimenCreateSchema,
+    resourceSchema: SpecimenSchema,
+    bundleSchema: SpecimenBundleSchema,
+    searchParamsSchema: SpecimenSearchParamsSchema,
+  });
+
   return {
-    create(input: SpecimenCreateInput, signal?: AbortSignal) {
-      return transport.request({
-        method: "POST",
-        path: "/Specimen",
-        body: input,
-        bodySchema: SpecimenCreateSchema,
-        responseSchema: SpecimenSchema,
-        ...(signal ? { signal } : {}),
-      });
-    },
+    ...client,
 
-    getById(input: { id: string; signal?: AbortSignal }) {
-      const parsed = SpecimenIdParamsSchema.parse({ id: input.id });
+    async search(input, signal) {
+      const bundle = await client.search(input, signal);
 
-      return transport.request({
-        method: "GET",
-        path: `/Specimen/${parsed.id}`,
-        responseSchema: SpecimenSchema,
-        ...(input.signal ? { signal: input.signal } : {}),
-      });
-    },
-
-    search(input: SpecimenSearchParams, signal?: AbortSignal) {
-      return transport.request({
-        method: "GET",
-        path: "/Specimen",
-        query: input,
-        querySchema: SpecimenSearchParamsSchema,
-        responseSchema: SpecimenBundleSchema,
-        ...(signal ? { signal } : {}),
-      });
-    },
-
-    patch(input: { id: string; body: SpecimenPatchInput; signal?: AbortSignal }) {
-      const params = SpecimenUpdateParamsSchema.parse({ id: input.id });
-
-      return transport.request({
-        method: "PATCH",
-        path: `/Specimen/${params.id}`,
-        body: input.body,
-        bodySchema: SpecimenPatchSchema,
-        responseSchema: SpecimenSchema,
-        ...(input.signal ? { signal: input.signal } : {}),
-      });
-    },
-
-    update(input: { id: string; body: SpecimenCreateInput; signal?: AbortSignal }) {
-      const params = SpecimenUpdateParamsSchema.parse({ id: input.id });
-
-      return transport.request({
-        method: "PUT",
-        path: `/Specimen/${params.id}`,
-        body: input.body,
-        bodySchema: SpecimenCreateSchema,
-        resourceId: params.id,
-        responseSchema: SpecimenSchema,
-        ...(input.signal ? { signal: input.signal } : {}),
-      });
+      return input.request ? keepSpecimensOfRequest(bundle, input.request) : bundle;
     },
   };
 }

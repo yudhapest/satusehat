@@ -1,14 +1,17 @@
 import { z } from "zod";
 
+import { createSearchBundleSchema } from "./bundle";
 import {
   CodeableConceptSchema,
   ContactPointSchema,
-  createSearchBundleSchema,
   IdentifierSchema,
   MetaSchema,
   PeriodSchema,
   ReferenceSchema,
-} from "./common";
+} from "./data-types";
+import type { ReplacePatchInput, ReplacePatchOperation } from "./patch";
+import { RESOURCE_FIELDS } from "./resource";
+import { COMMON_SEARCH_PARAMS } from "./search-params";
 
 export const PractitionerRoleAvailableTimeSchema = z.object({
   daysOfWeek: z
@@ -25,21 +28,26 @@ export const PractitionerRoleNotAvailableSchema = z.object({
   during: PeriodSchema.optional(),
 });
 
-export const PractitionerRolePatchOperationSchema = z.object({
-  op: z.literal("replace"),
-  path: z.string().min(1),
-  value: z.unknown(),
-});
-
-export const PractitionerRolePatchSchema = z.array(PractitionerRolePatchOperationSchema).min(1);
-
-export const PractitionerRoleSearchParamsSchema = z.object({
-  practitioner: z.string().min(1),
-  organization: z.string().min(1).optional(),
-});
+export const PractitionerRoleSearchParamsSchema = z
+  .object({
+    ...COMMON_SEARCH_PARAMS,
+    practitioner: z.string().min(1).optional(),
+    organization: z.string().min(1).optional(),
+    identifier: z.string().min(1).optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (!value.practitioner && !value.identifier) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Use at least one PractitionerRole search parameter: practitioner or identifier",
+        path: ["practitioner"],
+      });
+    }
+  });
 
 export const PractitionerRoleBaseSchema = z.object({
   resourceType: z.literal("PractitionerRole"),
+  ...RESOURCE_FIELDS,
   identifier: z.array(IdentifierSchema).optional(),
   active: z.boolean().optional(),
   period: PeriodSchema.optional(),
@@ -63,16 +71,12 @@ export const PractitionerRoleSchema = PractitionerRoleBaseSchema.extend({
   meta: MetaSchema.optional(),
 });
 
-export const PractitionerRoleUpdateParamsSchema = z.object({
-  id: z.string().min(1),
-});
-
 export const PractitionerRoleBundleSchema = createSearchBundleSchema(PractitionerRoleSchema);
 
 export type PractitionerRoleAvailableTime = z.infer<typeof PractitionerRoleAvailableTimeSchema>;
 export type PractitionerRoleNotAvailable = z.infer<typeof PractitionerRoleNotAvailableSchema>;
-export type PractitionerRolePatchOperation = z.infer<typeof PractitionerRolePatchOperationSchema>;
-export type PractitionerRolePatchInput = z.infer<typeof PractitionerRolePatchSchema>;
+export type PractitionerRolePatchOperation = ReplacePatchOperation;
+export type PractitionerRolePatchInput = ReplacePatchInput;
 export type PractitionerRole = z.infer<typeof PractitionerRoleSchema>;
 export type PractitionerRoleCreateInput = z.infer<typeof PractitionerRoleCreateSchema>;
 export type PractitionerRoleSearchParams = z.infer<typeof PractitionerRoleSearchParamsSchema>;

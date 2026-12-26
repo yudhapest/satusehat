@@ -1,41 +1,53 @@
-import { DiagnosticReportCreateSchema } from "../schemas/diagnostic-report";
-import { ObservationCreateSchema } from "../schemas/observation";
-import { ServiceRequestCreateSchema } from "../schemas/service-request";
-import { SpecimenCreateSchema } from "../schemas/specimen";
-import type { DiagnosticReportCreateInput } from "../schemas/diagnostic-report";
-import type {
-  ObservationCreateInput,
-  ObservationNote,
-  ObservationQuantity,
+import { SatuSehatBuilderError } from "../core/errors";
+import type { Reference } from "../schemas/data-types";
+import {
+  type DiagnosticReportCreateInput,
+  DiagnosticReportCreateSchema,
+} from "../schemas/diagnostic-report";
+import {
+  type ObservationCreateInput,
+  ObservationDraftSchema,
+  type ObservationNote,
+  type ObservationQuantity,
 } from "../schemas/observation";
-import type { Reference } from "../schemas/common";
-import type {
-  ServiceRequestCreateInput,
-  ServiceRequestNote,
+import {
+  type ServiceRequestCreateInput,
+  ServiceRequestCreateSchema,
+  type ServiceRequestNote,
 } from "../schemas/service-request";
-import type {
-  SpecimenCollection,
-  SpecimenContainer,
-  SpecimenCreateInput,
-  SpecimenNote,
+import {
+  type SpecimenCollection,
+  type SpecimenContainer,
+  type SpecimenCreateInput,
+  SpecimenCreateSchema,
+  type SpecimenNote,
 } from "../schemas/specimen";
+import {
+  appendUniqueReference,
+  appendUniqueReferences,
+  resolveReferenceList,
+  resolveServiceRequestReference,
+  resolveSpecimenReference,
+} from "./reference-links";
+import type { ResourceOverrides } from "./resource-overrides";
 
 export interface LaboratoryPanelBuilderInput {
   subject: Reference;
   encounter: Reference;
   serviceRequest: Pick<ServiceRequestCreateInput, "status" | "intent" | "code"> &
-    Partial<Omit<ServiceRequestCreateInput, "resourceType" | "subject" | "encounter">>;
-  specimen: Pick<SpecimenCreateInput, "status" | "type"> &
-    Partial<Omit<SpecimenCreateInput, "resourceType" | "subject">>;
+    ResourceOverrides<ServiceRequestCreateInput>;
+  specimen: Pick<SpecimenCreateInput, "status" | "type"> & ResourceOverrides<SpecimenCreateInput>;
   diagnosticReport: Pick<DiagnosticReportCreateInput, "status" | "code"> &
-    Partial<Omit<DiagnosticReportCreateInput, "resourceType" | "subject" | "encounter">>;
+    ResourceOverrides<DiagnosticReportCreateInput>;
   observationDefaults?: Partial<
     Omit<ObservationCreateInput, "resourceType" | "subject" | "encounter" | "status" | "code">
   >;
 }
 
 export type LaboratoryPanelObservationInput = Pick<ObservationCreateInput, "status" | "code"> &
-  Partial<Omit<ObservationCreateInput, "resourceType" | "subject" | "encounter" | "status" | "code">>;
+  Partial<
+    Omit<ObservationCreateInput, "resourceType" | "subject" | "encounter" | "status" | "code">
+  >;
 
 export interface LaboratoryPanelObservationEntry {
   key: string;
@@ -61,18 +73,8 @@ export interface LaboratoryPanelDiagnosticReportLinks extends LaboratoryPanelSer
   resultReferences?: Reference[];
 }
 
-type ServiceRequestMutableInput = Partial<
-  Omit<ServiceRequestCreateInput, "resourceType" | "subject" | "encounter">
->;
-type SpecimenMutableInput = Partial<Omit<SpecimenCreateInput, "resourceType" | "subject">>;
-type DiagnosticReportMutableInput = Partial<
-  Omit<DiagnosticReportCreateInput, "resourceType" | "subject" | "encounter">
->;
 type ObservationDefaultsInput = Partial<
   Omit<ObservationCreateInput, "resourceType" | "subject" | "encounter" | "status" | "code">
->;
-type ObservationMutableInput = Partial<
-  Omit<ObservationCreateInput, "resourceType" | "subject" | "encounter">
 >;
 
 export class LaboratoryPanelBuilder {
@@ -114,7 +116,7 @@ export class LaboratoryPanelBuilder {
     for (const [key, draft] of this.observationDrafts) {
       this.observationDrafts.set(
         key,
-        ObservationCreateSchema.parse({
+        ObservationDraftSchema.parse({
           ...draft,
           subject,
         }),
@@ -131,7 +133,7 @@ export class LaboratoryPanelBuilder {
     for (const [key, draft] of this.observationDrafts) {
       this.observationDrafts.set(
         key,
-        ObservationCreateSchema.parse({
+        ObservationDraftSchema.parse({
           ...draft,
           encounter,
         }),
@@ -141,7 +143,7 @@ export class LaboratoryPanelBuilder {
     return this;
   }
 
-  public mergeServiceRequest(input: ServiceRequestMutableInput): this {
+  public mergeServiceRequest(input: ResourceOverrides<ServiceRequestCreateInput>): this {
     this.serviceRequestDraft = ServiceRequestCreateSchema.parse({
       ...this.serviceRequestDraft,
       ...input,
@@ -149,7 +151,7 @@ export class LaboratoryPanelBuilder {
     return this;
   }
 
-  public mergeSpecimen(input: SpecimenMutableInput): this {
+  public mergeSpecimen(input: ResourceOverrides<SpecimenCreateInput>): this {
     this.specimenDraft = SpecimenCreateSchema.parse({
       ...this.specimenDraft,
       ...input,
@@ -157,7 +159,7 @@ export class LaboratoryPanelBuilder {
     return this;
   }
 
-  public mergeDiagnosticReport(input: DiagnosticReportMutableInput): this {
+  public mergeDiagnosticReport(input: ResourceOverrides<DiagnosticReportCreateInput>): this {
     this.diagnosticReportDraft = DiagnosticReportCreateSchema.parse({
       ...this.diagnosticReportDraft,
       ...input,
@@ -178,12 +180,12 @@ export class LaboratoryPanelBuilder {
     return this;
   }
 
-  public mergeObservation(key: string, input: ObservationMutableInput): this {
+  public mergeObservation(key: string, input: ResourceOverrides<ObservationCreateInput>): this {
     const draft = this.requireObservationDraft(key);
 
     this.observationDrafts.set(
       key,
-      ObservationCreateSchema.parse({
+      ObservationDraftSchema.parse({
         ...draft,
         ...input,
       }),
@@ -204,7 +206,7 @@ export class LaboratoryPanelBuilder {
     delete nextDraft.valueInteger;
     delete nextDraft.valueRange;
 
-    this.observationDrafts.set(key, ObservationCreateSchema.parse(nextDraft));
+    this.observationDrafts.set(key, ObservationDraftSchema.parse(nextDraft));
     return this;
   }
 
@@ -213,7 +215,7 @@ export class LaboratoryPanelBuilder {
 
     this.observationDrafts.set(
       key,
-      ObservationCreateSchema.parse({
+      ObservationDraftSchema.parse({
         ...draft,
         note: [...(draft.note ?? []), note],
       }),
@@ -260,8 +262,11 @@ export class LaboratoryPanelBuilder {
     return SpecimenCreateSchema.parse(draft);
   }
 
-  public buildObservation(key: string, links: LaboratoryPanelObservationLinks = {}): ObservationCreateInput {
-    const draft = ObservationCreateSchema.parse(this.requireObservationDraft(key));
+  public buildObservation(
+    key: string,
+    links: LaboratoryPanelObservationLinks = {},
+  ): ObservationCreateInput {
+    const draft = ObservationDraftSchema.parse(this.requireObservationDraft(key));
     const serviceRequestReference = resolveServiceRequestReference(links);
     const specimenReference = resolveSpecimenReference(links);
 
@@ -273,7 +278,7 @@ export class LaboratoryPanelBuilder {
       draft.specimen = specimenReference;
     }
 
-    return ObservationCreateSchema.parse(draft);
+    return ObservationDraftSchema.parse(draft);
   }
 
   public buildObservationEntries(
@@ -323,7 +328,7 @@ export class LaboratoryPanelBuilder {
   }
 
   private createObservationDraft(input: LaboratoryPanelObservationInput): ObservationCreateInput {
-    return ObservationCreateSchema.parse({
+    return ObservationDraftSchema.parse({
       resourceType: "Observation",
       subject: this.serviceRequestDraft.subject,
       encounter: this.serviceRequestDraft.encounter,
@@ -336,97 +341,15 @@ export class LaboratoryPanelBuilder {
     const draft = this.observationDrafts.get(key);
 
     if (!draft) {
-      throw new Error(`Observation draft with key "${key}" was not found.`);
+      throw new SatuSehatBuilderError(`Observation draft with key "${key}" was not found.`);
     }
 
     return draft;
   }
 }
 
-export function createLaboratoryPanelBuilder(input: LaboratoryPanelBuilderInput): LaboratoryPanelBuilder {
+export function createLaboratoryPanelBuilder(
+  input: LaboratoryPanelBuilderInput,
+): LaboratoryPanelBuilder {
   return new LaboratoryPanelBuilder(input);
-}
-
-function resolveServiceRequestReference(
-  links: LaboratoryPanelServiceRequestLinks,
-): Reference | undefined {
-  if (links.serviceRequestReference) {
-    return links.serviceRequestReference;
-  }
-
-  if (links.serviceRequestId) {
-    return {
-      reference: `ServiceRequest/${links.serviceRequestId}`,
-    };
-  }
-
-  return undefined;
-}
-
-function resolveSpecimenReference(links: LaboratoryPanelObservationLinks): Reference | undefined {
-  if (links.specimenReference) {
-    return links.specimenReference;
-  }
-
-  if (links.specimenId) {
-    return {
-      reference: `Specimen/${links.specimenId}`,
-    };
-  }
-
-  return undefined;
-}
-
-function appendUniqueReference(
-  existing: Reference[] | undefined,
-  reference: Reference,
-): Reference[] {
-  const items = existing ?? [];
-
-  if (items.some((item) => item.reference === reference.reference)) {
-    return items;
-  }
-
-  return [...items, reference];
-}
-
-function appendUniqueReferences(
-  existing: Reference[] | undefined,
-  references: Reference[],
-): Reference[] {
-  return references.reduce((items, reference) => appendUniqueReference(items, reference), existing ?? []);
-}
-
-function resolveReferenceList(input: {
-  id?: string | undefined;
-  ids?: string[] | undefined;
-  reference?: Reference | undefined;
-  references?: Reference[] | undefined;
-  resourceType: string;
-}): Reference[] {
-  const resolved: Reference[] = [];
-
-  if (input.reference) {
-    resolved.push(input.reference);
-  }
-
-  if (input.references) {
-    resolved.push(...input.references);
-  }
-
-  if (input.id) {
-    resolved.push({
-      reference: `${input.resourceType}/${input.id}`,
-    });
-  }
-
-  if (input.ids) {
-    resolved.push(
-      ...input.ids.map((id) => ({
-        reference: `${input.resourceType}/${id}`,
-      })),
-    );
-  }
-
-  return appendUniqueReferences([], resolved);
 }

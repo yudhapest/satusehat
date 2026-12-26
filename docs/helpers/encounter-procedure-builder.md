@@ -130,14 +130,14 @@ const procedureBuilder = createEncounterProcedureBuilder({
     text: "EKG 12 sadapan dilakukan setelah pasien stabil di area observasi.",
   });
 
-const procedure = await client.procedure.create(procedureBuilder.buildProcedure());
+const procedure = await client.procedure.create(procedureBuilder.build());
 ```
 
 ## Method Utama
 
 - `setSubject(reference)`
 - `setEncounter(reference)`
-- `mergeProcedure(partialProcedure)`
+- `merge(partialProcedure)`
 - `addIdentifier(identifier)`
 - `addBasedOn(reference)`
 - `addPartOf(reference)`
@@ -163,10 +163,10 @@ const procedure = await client.procedure.create(procedureBuilder.buildProcedure(
 - `setPerformedDateTime(dateTime)`
 - `setPerformedPeriod(period)`
 - `clearPerformed()`
-- `buildProcedure()`
+- `build()`
 
 ## Catatan
 
-- `buildProcedure()` selalu menghasilkan payload `Procedure` yang valid terhadap schema SDK.
+- `build()` selalu menghasilkan payload `Procedure` yang valid terhadap schema SDK.
 - `setPerformedDateTime(...)` dan `setPerformedPeriod(...)` saling menimpa agar draft helper tetap memakai satu representasi waktu tindakan yang jelas.
-- Helper ini tidak melakukan create ke API secara otomatis; gunakan hasil `buildProcedure()` bersama `client.procedure.create(...)`.
+- Helper ini tidak melakukan create ke API secara otomatis; gunakan hasil `build()` bersama `client.procedure.create(...)`.

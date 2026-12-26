@@ -1,11 +1,11 @@
 import { describe, test } from "node:test";
 
+import type { EncounterCreateInput } from "../src";
 import {
   createEmergencyEncounterHistory,
   createEncounterBuilder,
   createEncounterMedicationRequestBuilder,
 } from "../src";
-import type { EncounterCreateInput } from "../src";
 import { createEncounterFixture } from "./fixtures/encounter";
 import { expect } from "./helpers/expect";
 
@@ -75,12 +75,12 @@ describe("encounter -> medication request builder", () => {
         text: "Resep awal diberikan setelah asesmen IGD selesai.",
       });
 
-    const medicationRequest = builder.buildMedicationRequest();
+    const medicationRequest = builder.build();
 
     expect(medicationRequest.resourceType).toBe("MedicationRequest");
     expect(medicationRequest.subject.reference).toBe("Patient/100000030009");
     expect(medicationRequest.encounter?.reference).toBe("Encounter/enc-123");
-    expect(medicationRequest.medicationReference.reference).toBe("Medication/med-123");
+    expect(medicationRequest.medicationReference?.reference).toBe("Medication/med-123");
     expect(medicationRequest.requester?.reference).toBe("Practitioner/N10000001");
     expect(medicationRequest.note?.[0]?.text).toBe(
       "Resep awal diberikan setelah asesmen IGD selesai.",
@@ -117,15 +117,15 @@ describe("encounter -> medication request builder", () => {
       .setStatus("active")
       .setPriority("urgent")
       .setReportedBoolean(false)
-      .mergeMedicationRequest({
+      .merge({
         authoredOn: "2024-04-03T02:00:00+00:00",
       });
 
-    const medicationRequest = builder.buildMedicationRequest();
+    const medicationRequest = builder.build();
 
     expect(medicationRequest.subject.reference).toBe("Patient/new");
     expect(medicationRequest.encounter?.reference).toBe("Encounter/new");
-    expect(medicationRequest.medicationReference.reference).toBe("Medication/new");
+    expect(medicationRequest.medicationReference?.reference).toBe("Medication/new");
     expect(medicationRequest.intent).toBe("order");
     expect(medicationRequest.status).toBe("active");
     expect(medicationRequest.priority).toBe("urgent");
@@ -221,7 +221,7 @@ describe("encounter -> medication request builder", () => {
         text: "Antibiotik oral dimulai setelah pasien diputuskan pulang dari observasi IGD.",
       });
 
-    const medicationRequest = medicationRequestBuilder.buildMedicationRequest();
+    const medicationRequest = medicationRequestBuilder.build();
 
     expect(medicationRequest.subject).toEqual(encounterDraft.subject);
     expect(medicationRequest.encounter?.reference).toBe("Encounter/enc-igd-1");
@@ -256,6 +256,6 @@ describe("encounter -> medication request builder", () => {
       reference: "",
     });
 
-    expect(() => builder.buildMedicationRequest()).toThrow();
+    expect(() => builder.build()).toThrow();
   });
 });

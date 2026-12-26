@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 
-import { createOrganizationBuilder, createSatuSehatClient, SatuSehatValidationError } from "../src";
+import { SatuSehatValidationError, createOrganizationBuilder, createSatuSehatClient } from "../src";
 import { expect } from "./helpers/expect";
 
 describe("organization builder", () => {

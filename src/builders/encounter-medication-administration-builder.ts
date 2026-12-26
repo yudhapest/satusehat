@@ -1,12 +1,12 @@
-import { MedicationAdministrationCreateSchema } from "../schemas/medication-administration";
-import type { Reference } from "../schemas/common";
-import type {
-  MedicationAdministrationCreateInput,
-  MedicationAdministrationDosage,
-  MedicationAdministrationIdentifier,
-  MedicationAdministrationNote,
-  MedicationAdministrationPerformer,
-  MedicationAdministrationStatus,
+import type { Reference } from "../schemas/data-types";
+import {
+  type MedicationAdministrationCreateInput,
+  MedicationAdministrationCreateSchema,
+  type MedicationAdministrationDosage,
+  type MedicationAdministrationIdentifier,
+  type MedicationAdministrationNote,
+  type MedicationAdministrationPerformer,
+  type MedicationAdministrationStatus,
 } from "../schemas/medication-administration";
 
 type MedicationAdministrationMedicationChoice =
@@ -18,16 +18,12 @@ type MedicationAdministrationMedicationChoice =
     }
   | {
       medicationCodeableConcept?: never;
-      medicationReference: NonNullable<
-        MedicationAdministrationCreateInput["medicationReference"]
-      >;
+      medicationReference: NonNullable<MedicationAdministrationCreateInput["medicationReference"]>;
     };
 
 type MedicationAdministrationEffectiveChoice =
   | {
-      effectiveDateTime: NonNullable<
-        MedicationAdministrationCreateInput["effectiveDateTime"]
-      >;
+      effectiveDateTime: NonNullable<MedicationAdministrationCreateInput["effectiveDateTime"]>;
       effectivePeriod?: never;
     }
   | {
@@ -35,7 +31,7 @@ type MedicationAdministrationEffectiveChoice =
       effectivePeriod: NonNullable<MedicationAdministrationCreateInput["effectivePeriod"]>;
     };
 
-type MedicationAdministrationMutableInput = Partial<
+type MedicationAdministrationOverrides = Partial<
   Omit<
     MedicationAdministrationCreateInput,
     | "resourceType"
@@ -54,7 +50,7 @@ export interface EncounterMedicationAdministrationBuilderInput {
   medicationAdministration: Pick<MedicationAdministrationCreateInput, "status"> &
     MedicationAdministrationMedicationChoice &
     MedicationAdministrationEffectiveChoice &
-    MedicationAdministrationMutableInput;
+    MedicationAdministrationOverrides;
 }
 
 export class EncounterMedicationAdministrationBuilder {
@@ -79,7 +75,7 @@ export class EncounterMedicationAdministrationBuilder {
     return this;
   }
 
-  public mergeMedicationAdministration(input: MedicationAdministrationMutableInput): this {
+  public merge(input: MedicationAdministrationOverrides): this {
     this.medicationAdministrationDraft = MedicationAdministrationCreateSchema.parse({
       ...this.medicationAdministrationDraft,
       ...input,
@@ -239,8 +235,18 @@ export class EncounterMedicationAdministrationBuilder {
     return this;
   }
 
-  public buildMedicationAdministration(): MedicationAdministrationCreateInput {
+  public build(): MedicationAdministrationCreateInput {
     return MedicationAdministrationCreateSchema.parse(this.medicationAdministrationDraft);
+  }
+
+  /** @deprecated Use `merge()`. */
+  public mergeMedicationAdministration(input: MedicationAdministrationOverrides): this {
+    return this.merge(input);
+  }
+
+  /** @deprecated Use `build()`. */
+  public buildMedicationAdministration(): MedicationAdministrationCreateInput {
+    return this.build();
   }
 }
 

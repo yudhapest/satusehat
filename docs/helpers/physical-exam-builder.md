@@ -103,3 +103,12 @@ Kirim triase bersama perubahan status Encounter ke `triaged` (`encounterBuilder.
 Bagian Observation lain di panduan IGD dan Rawat Inap belum punya builder khusus dan dapat dikirim langsung dengan `client.observation.create`: asesmen nyeri dan skala nyeri, kajian risiko jatuh (Morse, Humpty Dumpty, Edmonson), skrining, dan pemeriksaan fungsional.
 
 Sumber: panduan Rawat Jalan, Rawat Inap, dan IGD (Bab Pemeriksaan Fisik, Asesmen Awal IGD, Triase dan Gawat Darurat), serta Lampiran Standar Terminologi SATUSEHAT v12.0 bab 5.
+
+## Penilaian ABCDE dan Kategori Triase (IGD)
+
+```ts
+const abcde = triage.buildAbcde({ airway: "Bebas", breathing: "Spontan", disability: "GCS 15" });
+const category = triage.buildTriageCategory("kuning"); // merah | kuning | hijau | hitam
+```
+
+`buildAbcde` melewati temuan yang kosong dan butuh minimal satu temuan.

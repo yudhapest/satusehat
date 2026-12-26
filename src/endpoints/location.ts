@@ -1,80 +1,29 @@
-import { z } from "zod";
-
-import { type Transport } from "../client/transport";
+import type { Transport } from "../http/transport";
 import {
+  type Location,
   LocationBundleSchema,
+  type LocationCreateInput,
   LocationCreateSchema,
-  LocationPatchSchema,
   LocationSchema,
+  type LocationSearchParams,
   LocationSearchParamsSchema,
-  LocationUpdateParamsSchema,
+  type LocationSearchResponse,
 } from "../schemas/location";
-import type { LocationCreateInput, LocationPatchInput, LocationSearchParams } from "../schemas/location";
+import { type ResourceClient, createResourceClient } from "./resource-client";
 
-const LocationIdParamsSchema = z.object({
-  id: z.string().min(1),
-});
+export type LocationClient = ResourceClient<
+  LocationCreateInput,
+  Location,
+  LocationSearchParams,
+  LocationSearchResponse
+>;
 
-export function createLocationClient(transport: Transport) {
-  return {
-    create(input: LocationCreateInput, signal?: AbortSignal) {
-      return transport.request({
-        method: "POST",
-        path: "/Location",
-        body: input,
-        bodySchema: LocationCreateSchema,
-        responseSchema: LocationSchema,
-        ...(signal ? { signal } : {}),
-      });
-    },
-
-    getById(input: { id: string; signal?: AbortSignal }) {
-      const parsed = LocationIdParamsSchema.parse({ id: input.id });
-
-      return transport.request({
-        method: "GET",
-        path: `/Location/${parsed.id}`,
-        responseSchema: LocationSchema,
-        ...(input.signal ? { signal: input.signal } : {}),
-      });
-    },
-
-    search(input: LocationSearchParams, signal?: AbortSignal) {
-      return transport.request({
-        method: "GET",
-        path: "/Location",
-        query: input,
-        querySchema: LocationSearchParamsSchema,
-        responseSchema: LocationBundleSchema,
-        ...(signal ? { signal } : {}),
-      });
-    },
-
-    patch(input: { id: string; body: LocationPatchInput; signal?: AbortSignal }) {
-      const params = LocationUpdateParamsSchema.parse({ id: input.id });
-
-      return transport.request({
-        method: "PATCH",
-        path: `/Location/${params.id}`,
-        body: input.body,
-        bodySchema: LocationPatchSchema,
-        responseSchema: LocationSchema,
-        ...(input.signal ? { signal: input.signal } : {}),
-      });
-    },
-
-    update(input: { id: string; body: LocationCreateInput; signal?: AbortSignal }) {
-      const params = LocationUpdateParamsSchema.parse({ id: input.id });
-
-      return transport.request({
-        method: "PUT",
-        path: `/Location/${params.id}`,
-        body: input.body,
-        bodySchema: LocationCreateSchema,
-        resourceId: params.id,
-        responseSchema: LocationSchema,
-        ...(input.signal ? { signal: input.signal } : {}),
-      });
-    },
-  };
+export function createLocationClient(transport: Transport): LocationClient {
+  return createResourceClient(transport, {
+    resourceType: "Location",
+    createSchema: LocationCreateSchema,
+    resourceSchema: LocationSchema,
+    bundleSchema: LocationBundleSchema,
+    searchParamsSchema: LocationSearchParamsSchema,
+  });
 }

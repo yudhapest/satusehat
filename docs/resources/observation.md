@@ -168,3 +168,15 @@ const updated = await client.observation.patch({
 
 - Search `Observation` di SDK ini mengikuti parameter resmi SATUSEHAT yaitu `subject`, `encounter`, dan `"based-on"`.
 - Schema saat ini difokuskan untuk hasil observasi umum seperti vital sign dan hasil pemeriksaan dengan nilai kuantitatif atau coded result. Use case panel laboratorium yang lebih kompleks masih bisa kita tambah bertahap berikutnya.
+
+## Data tingkat fasyankes (kebutuhan dan stok obat)
+
+`subject` dan `encounter` wajib untuk data pasien. Pengecualiannya data kebutuhan dan stok obat di panduan Pelayanan Kefarmasian: kategori `survey` dengan kode dari `http://terminology.kemkes.go.id`, misalnya `gen-fornas-stok`.
+
+## Hasil di luar batas ukur
+
+Pakai `comparator` agar hasil seperti "<0.01" tidak terbaca sebagai nilai pasti:
+
+```ts
+valueQuantity: { value: 0.01, comparator: "<", unit: "ng/mL" }
+```

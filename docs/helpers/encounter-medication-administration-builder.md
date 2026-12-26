@@ -135,7 +135,7 @@ const medicationAdministrationBuilder = createEncounterMedicationAdministrationB
   });
 
 const medicationAdministration = await client.medicationAdministration.create(
-  medicationAdministrationBuilder.buildMedicationAdministration(),
+  medicationAdministrationBuilder.build(),
 );
 ```
 
@@ -143,7 +143,7 @@ const medicationAdministration = await client.medicationAdministration.create(
 
 - `setSubject(reference)`
 - `setEncounter(reference)`
-- `mergeMedicationAdministration(partialMedicationAdministration)`
+- `merge(partialMedicationAdministration)`
 - `addIdentifier(identifier)`
 - `addInstantiates(uri)`
 - `addPartOf(reference)`
@@ -164,11 +164,11 @@ const medicationAdministration = await client.medicationAdministration.create(
 - `setDosage(dosage)`
 - `addEventHistory(reference)`
 - `setStatus(status)`
-- `buildMedicationAdministration()`
+- `build()`
 
 ## Catatan
 
-- `buildMedicationAdministration()` selalu menghasilkan payload `MedicationAdministration` yang valid terhadap schema SDK.
+- `build()` selalu menghasilkan payload `MedicationAdministration` yang valid terhadap schema SDK.
 - `setMedicationCodeableConcept(...)` dan `setMedicationReference(...)` saling menimpa agar draft helper tetap memakai satu representasi obat yang jelas.
 - `setEffectiveDateTime(...)` dan `setEffectivePeriod(...)` juga saling menimpa agar waktu pemberian obat tidak ambigu.
-- Helper ini tidak melakukan create ke API secara otomatis; gunakan hasil `buildMedicationAdministration()` bersama `client.medicationAdministration.create(...)`.
+- Helper ini tidak melakukan create ke API secara otomatis; gunakan hasil `build()` bersama `client.medicationAdministration.create(...)`.

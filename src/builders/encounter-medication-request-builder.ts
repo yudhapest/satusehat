@@ -1,18 +1,18 @@
-import { MedicationRequestCreateSchema } from "../schemas/medication-request";
-import type { Reference } from "../schemas/common";
-import type {
-  MedicationRequestCreateInput,
-  MedicationRequestDispenseRequest,
-  MedicationRequestDosageInstruction,
-  MedicationRequestIdentifier,
-  MedicationRequestIntent,
-  MedicationRequestNote,
-  MedicationRequestPriority,
-  MedicationRequestStatus,
-  MedicationRequestSubstitution,
+import type { Reference } from "../schemas/data-types";
+import {
+  type MedicationRequestCreateInput,
+  MedicationRequestCreateSchema,
+  type MedicationRequestDispenseRequest,
+  type MedicationRequestDosageInstruction,
+  type MedicationRequestIdentifier,
+  type MedicationRequestIntent,
+  type MedicationRequestNote,
+  type MedicationRequestPriority,
+  type MedicationRequestStatus,
+  type MedicationRequestSubstitution,
 } from "../schemas/medication-request";
 
-type MedicationRequestMutableInput = Partial<
+type MedicationRequestOverrides = Partial<
   Omit<
     MedicationRequestCreateInput,
     "resourceType" | "subject" | "encounter" | "medicationReference"
@@ -26,7 +26,7 @@ export interface EncounterMedicationRequestBuilderInput {
     MedicationRequestCreateInput,
     "status" | "intent" | "medicationReference"
   > &
-    MedicationRequestMutableInput;
+    MedicationRequestOverrides;
 }
 
 export class EncounterMedicationRequestBuilder {
@@ -51,7 +51,7 @@ export class EncounterMedicationRequestBuilder {
     return this;
   }
 
-  public mergeMedicationRequest(input: MedicationRequestMutableInput): this {
+  public merge(input: MedicationRequestOverrides): this {
     this.medicationRequestDraft = MedicationRequestCreateSchema.parse({
       ...this.medicationRequestDraft,
       ...input,
@@ -75,7 +75,9 @@ export class EncounterMedicationRequestBuilder {
     return this;
   }
 
-  public addCategory(category: NonNullable<MedicationRequestCreateInput["category"]>[number]): this {
+  public addCategory(
+    category: NonNullable<MedicationRequestCreateInput["category"]>[number],
+  ): this {
     this.medicationRequestDraft.category = [
       ...(this.medicationRequestDraft.category ?? []),
       category,
@@ -161,16 +163,12 @@ export class EncounterMedicationRequestBuilder {
     return this;
   }
 
-  public setRequester(
-    requester: NonNullable<MedicationRequestCreateInput["requester"]>,
-  ): this {
+  public setRequester(requester: NonNullable<MedicationRequestCreateInput["requester"]>): this {
     this.medicationRequestDraft.requester = requester;
     return this;
   }
 
-  public setPerformer(
-    performer: NonNullable<MedicationRequestCreateInput["performer"]>,
-  ): this {
+  public setPerformer(performer: NonNullable<MedicationRequestCreateInput["performer"]>): this {
     this.medicationRequestDraft.performer = performer;
     return this;
   }
@@ -197,8 +195,18 @@ export class EncounterMedicationRequestBuilder {
     return this;
   }
 
-  public buildMedicationRequest(): MedicationRequestCreateInput {
+  public build(): MedicationRequestCreateInput {
     return MedicationRequestCreateSchema.parse(this.medicationRequestDraft);
+  }
+
+  /** @deprecated Use `merge()`. */
+  public mergeMedicationRequest(input: MedicationRequestOverrides): this {
+    return this.merge(input);
+  }
+
+  /** @deprecated Use `build()`. */
+  public buildMedicationRequest(): MedicationRequestCreateInput {
+    return this.build();
   }
 }
 

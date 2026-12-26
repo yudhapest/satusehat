@@ -1,5 +1,9 @@
-import { LOINC_SYSTEM, SNOMED_CT_SYSTEM, UCUM_SYSTEM } from "../schemas/common-terminology";
+import type { Reference } from "../schemas/data-types";
+import { type ObservationCreateInput, ObservationDraftSchema } from "../schemas/observation";
+import { LOINC_SYSTEM, SNOMED_CT_SYSTEM, UCUM_SYSTEM } from "../terminology/common";
 import {
+  OBSERVATION_ABCDE_CODE,
+  OBSERVATION_ABCDE_COMPONENTS,
   OBSERVATION_ARRIVAL_TRANSPORT_CODE,
   OBSERVATION_ARRIVAL_TRANSPORT_MODES,
   OBSERVATION_CATEGORIES,
@@ -8,19 +12,20 @@ import {
   OBSERVATION_HEAD_TO_TOE_EXAMS,
   OBSERVATION_MEASUREMENTS,
   OBSERVATION_REFERRAL_LETTER_CODE,
+  OBSERVATION_TRIAGE_CATEGORIES,
+  OBSERVATION_TRIAGE_CATEGORY_CODE,
   OBSERVATION_TRIAGE_CODE,
   OBSERVATION_TRIAGE_LEVELS,
+  type ObservationAbcdeComponent,
   type ObservationArrivalTransportMode,
   type ObservationCategoryCode,
   type ObservationConsciousnessLevel,
   type ObservationHeadToToeDefinition,
   type ObservationHeadToToeSite,
   type ObservationMeasurement,
+  type ObservationTriageCategory,
   type ObservationTriageLevel,
-} from "../schemas/observation-terminology";
-import { ObservationCreateSchema } from "../schemas/observation";
-import type { Reference } from "../schemas/common";
-import type { ObservationCreateInput } from "../schemas/observation";
+} from "../terminology/observation";
 
 export interface ClinicalObservationContext {
   /** Patient/{ihs-number} */
@@ -49,7 +54,7 @@ function buildObservation(
 ): ObservationCreateInput {
   const { system, display } = OBSERVATION_CATEGORIES[category];
 
-  return ObservationCreateSchema.parse({
+  return ObservationDraftSchema.parse({
     resourceType: "Observation",
     status: "final",
     category: [{ coding: [{ system, code: category, display }] }],
@@ -151,7 +156,8 @@ export class PhysicalExamBuilder {
 
 /**
  * Pengiriman Data Triase dan Gawat Darurat (IGD): sarana transportasi kedatangan, surat pengantar
- * rujukan, and kondisi pasien tiba (CTAS). Category survey.
+ * rujukan, and kondisi pasien tiba (CTAS) with category survey; penilaian ABCDE and kategori triase
+ * with category exam.
  */
 export class EmergencyTriageBuilder {
   public constructor(private readonly context: ClinicalObservationContext) {}
@@ -191,6 +197,34 @@ export class EmergencyTriageBuilder {
       "survey",
       { system: LOINC_SYSTEM, ...OBSERVATION_TRIAGE_CODE },
       { valueCodeableConcept: { coding: [{ ...OBSERVATION_TRIAGE_LEVELS[level] }] } },
+    );
+  }
+
+  /** Penilaian ABCDE: one component per filled finding, skipping empty ones. */
+  public buildAbcde(findings: {
+    [Component in ObservationAbcdeComponent]?: string | undefined;
+  }): ObservationCreateInput {
+    const component = (Object.keys(OBSERVATION_ABCDE_COMPONENTS) as ObservationAbcdeComponent[])
+      .filter((key) => findings[key]?.trim())
+      .map((key) => ({
+        code: { coding: [{ ...OBSERVATION_ABCDE_COMPONENTS[key] }] },
+        valueString: findings[key]!,
+      }));
+
+    if (component.length === 0) {
+      throw new RangeError("Penilaian ABCDE needs at least one finding");
+    }
+
+    return buildObservation(this.context, "exam", { ...OBSERVATION_ABCDE_CODE }, { component });
+  }
+
+  /** Kategori triase: merah, kuning, hijau, or hitam. */
+  public buildTriageCategory(category: ObservationTriageCategory): ObservationCreateInput {
+    return buildObservation(
+      this.context,
+      "exam",
+      { ...OBSERVATION_TRIAGE_CATEGORY_CODE },
+      { valueCodeableConcept: { coding: [{ ...OBSERVATION_TRIAGE_CATEGORIES[category] }] } },
     );
   }
 }

@@ -1,14 +1,19 @@
 import { z } from "zod";
 
+import { createSearchBundleSchema } from "./bundle";
 import {
   CodeableConceptSchema,
   ContactPointSchema,
-  createSearchBundleSchema,
   IdentifierSchema,
   MetaSchema,
   PeriodSchema,
+  QuantityComparatorSchema,
   ReferenceSchema,
-} from "./common";
+  ResourceExtensionSchema,
+} from "./data-types";
+import type { ReplacePatchInput, ReplacePatchOperation } from "./patch";
+import { createOfficialIdentifiersSchema, RESOURCE_FIELDS } from "./resource";
+import { COMMON_SEARCH_PARAMS } from "./search-params";
 
 export const SpecimenIdentifierSchema = IdentifierSchema.extend({
   system: z
@@ -29,8 +34,10 @@ export const SpecimenStatusSchema = z.enum([
 
 export const SpecimenCodingSchema = z.object({
   system: z.string().min(1),
+  version: z.string().optional(),
   code: z.string().min(1),
   display: z.string().optional(),
+  userSelected: z.boolean().optional(),
 });
 
 export const SpecimenRequiredCodeableConceptSchema = CodeableConceptSchema.extend({
@@ -39,6 +46,7 @@ export const SpecimenRequiredCodeableConceptSchema = CodeableConceptSchema.exten
 
 export const SpecimenQuantitySchema = z.object({
   value: z.number(),
+  comparator: QuantityComparatorSchema.optional(),
   unit: z.string().optional(),
   system: z.string().optional(),
   code: z.string().optional(),
@@ -57,6 +65,7 @@ export const SpecimenContactDetailSchema = z.object({
 });
 
 export const SpecimenCollectionSchema = z.object({
+  extension: z.array(ResourceExtensionSchema).optional(),
   collector: ReferenceSchema.optional(),
   collectedDateTime: z.string().optional(),
   collectedPeriod: PeriodSchema.optional(),
@@ -93,19 +102,17 @@ export const SpecimenExtensionSchema = z.object({
   valueReference: ReferenceSchema.optional(),
 });
 
-export const SpecimenPatchOperationSchema = z.object({
-  op: z.literal("replace"),
-  path: z.string().min(1),
-  value: z.unknown(),
-});
-
-export const SpecimenPatchSchema = z.array(SpecimenPatchOperationSchema).min(1);
-
 export const SpecimenSearchParamsSchema = z
   .object({
+    ...COMMON_SEARCH_PARAMS,
     subject: z.string().min(1).optional(),
+    request: z.string().min(1).optional(),
+    identifier: z.string().min(1).optional(),
     collector: z.string().min(1).optional(),
-    collected: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Specimen collected must use YYYY-MM-DD").optional(),
+    collected: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, "Specimen collected must use YYYY-MM-DD")
+      .optional(),
   })
   .superRefine((value, ctx) => {
     if (!value.subject) {
@@ -118,9 +125,14 @@ export const SpecimenSearchParamsSchema = z
         return;
       }
 
+      if (value.request || value.identifier) {
+        return;
+      }
+
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: 'Use one Specimen search mode: subject, subject with "collector", or subject with "collected"',
+        message:
+          'Use one Specimen search mode: request, identifier, subject, subject with "collector", or subject with "collected"',
         path: ["subject"],
       });
       return;
@@ -137,7 +149,8 @@ export const SpecimenSearchParamsSchema = z
 
 export const SpecimenBaseSchema = z.object({
   resourceType: z.literal("Specimen"),
-  identifier: z.array(SpecimenIdentifierSchema).optional(),
+  ...RESOURCE_FIELDS,
+  identifier: createOfficialIdentifiersSchema(SpecimenIdentifierSchema).optional(),
   accessionIdentifier: IdentifierSchema.optional(),
   status: SpecimenStatusSchema,
   type: SpecimenRequiredCodeableConceptSchema,
@@ -158,10 +171,8 @@ export const SpecimenCreateSchema = SpecimenBaseSchema;
 export const SpecimenSchema = SpecimenBaseSchema.extend({
   id: z.string().min(1),
   meta: MetaSchema.optional(),
-});
-
-export const SpecimenUpdateParamsSchema = z.object({
-  id: z.string().min(1),
+  identifier: z.array(IdentifierSchema).optional(),
+  status: SpecimenStatusSchema.optional(),
 });
 
 export const SpecimenBundleSchema = createSearchBundleSchema(SpecimenSchema);
@@ -176,8 +187,8 @@ export type SpecimenCollection = z.infer<typeof SpecimenCollectionSchema>;
 export type SpecimenProcessing = z.infer<typeof SpecimenProcessingSchema>;
 export type SpecimenContainer = z.infer<typeof SpecimenContainerSchema>;
 export type SpecimenExtension = z.infer<typeof SpecimenExtensionSchema>;
-export type SpecimenPatchOperation = z.infer<typeof SpecimenPatchOperationSchema>;
-export type SpecimenPatchInput = z.infer<typeof SpecimenPatchSchema>;
+export type SpecimenPatchOperation = ReplacePatchOperation;
+export type SpecimenPatchInput = ReplacePatchInput;
 export type Specimen = z.infer<typeof SpecimenSchema>;
 export type SpecimenCreateInput = z.infer<typeof SpecimenCreateSchema>;
 export type SpecimenSearchParams = z.infer<typeof SpecimenSearchParamsSchema>;

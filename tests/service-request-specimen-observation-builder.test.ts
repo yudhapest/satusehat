@@ -111,10 +111,8 @@ describe("serviceRequest -> specimen -> observation builder", () => {
     expect(specimen.collection?.collector?.reference).toBe("Practitioner/N10000001");
     expect(specimen.container?.[0]?.description).toBe("Vacutainer merah");
 
-    expect(observation.subject.reference).toBe("Patient/100000030009");
-    expect(observation.encounter.reference).toBe(
-      "Encounter/6694e8c8-052a-4ea6-8072-157b6d47ca08",
-    );
+    expect(observation.subject?.reference).toBe("Patient/100000030009");
+    expect(observation.encounter?.reference).toBe("Encounter/6694e8c8-052a-4ea6-8072-157b6d47ca08");
     expect(observation.basedOn?.[0]?.reference).toBe("ServiceRequest/srv-1");
     expect(observation.specimen?.reference).toBe("Specimen/spm-1");
     expect(observation.valueQuantity?.value).toBe(13.5);
@@ -243,8 +241,8 @@ describe("serviceRequest -> specimen -> observation builder", () => {
     expect(specimen.request).toHaveLength(1);
     expect(specimen.request?.[0]?.reference).toBe("ServiceRequest/existing");
 
-    expect(observation.subject.reference).toBe("Patient/new");
-    expect(observation.encounter.reference).toBe("Encounter/new");
+    expect(observation.subject?.reference).toBe("Patient/new");
+    expect(observation.encounter?.reference).toBe("Encounter/new");
     expect(observation.basedOn).toHaveLength(1);
     expect(observation.basedOn?.[0]?.reference).toBe("ServiceRequest/existing");
     expect(observation.specimen?.reference).toBe("Specimen/already-known");

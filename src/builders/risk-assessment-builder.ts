@@ -1,11 +1,13 @@
-import { RiskAssessmentCreateSchema } from "../schemas/risk-assessment";
-import type { Reference } from "../schemas/common";
-import type {
-  RiskAssessmentCreateInput,
-  RiskAssessmentNote,
-  RiskAssessmentPrediction,
-  RiskAssessmentStatus,
+import type { Reference } from "../schemas/data-types";
+import {
+  type RiskAssessmentCreateInput,
+  RiskAssessmentCreateSchema,
+  type RiskAssessmentNote,
+  type RiskAssessmentPrediction,
+  type RiskAssessmentStatus,
 } from "../schemas/risk-assessment";
+
+type CodeableConcept = NonNullable<RiskAssessmentCreateInput["reasonCode"]>[number];
 
 export interface RiskAssessmentBuilderInput {
   subject: Reference;
@@ -15,7 +17,7 @@ export interface RiskAssessmentBuilderInput {
   occurrenceDateTime?: string;
   performer?: Reference;
   condition?: Reference;
-  reasonCode?: RiskAssessmentCreateInput["reasonCode"];
+  reasonCode?: CodeableConcept;
   reasonReference?: Reference;
   method?: RiskAssessmentCreateInput["method"];
   mitigation?: string;
@@ -34,8 +36,8 @@ export class RiskAssessmentBuilder {
       ...(input.occurrenceDateTime ? { occurrenceDateTime: input.occurrenceDateTime } : {}),
       ...(input.performer ? { performer: input.performer } : {}),
       ...(input.condition ? { condition: input.condition } : {}),
-      ...(input.reasonCode ? { reasonCode: input.reasonCode } : {}),
-      ...(input.reasonReference ? { reasonReference: input.reasonReference } : {}),
+      ...(input.reasonCode ? { reasonCode: [input.reasonCode] } : {}),
+      ...(input.reasonReference ? { reasonReference: [input.reasonReference] } : {}),
       ...(input.method ? { method: input.method } : {}),
       ...(input.mitigation ? { mitigation: input.mitigation } : {}),
     });
@@ -46,7 +48,9 @@ export class RiskAssessmentBuilder {
     return this;
   }
 
-  public addIdentifier(identifier: NonNullable<RiskAssessmentCreateInput["identifier"]>[number]): this {
+  public addIdentifier(
+    identifier: NonNullable<RiskAssessmentCreateInput["identifier"]>[number],
+  ): this {
     this.draft.identifier = [...(this.draft.identifier ?? []), identifier];
     return this;
   }
@@ -105,7 +109,9 @@ export class RiskAssessmentBuilder {
     return this;
   }
 
-  public setOccurrencePeriod(value: NonNullable<RiskAssessmentCreateInput["occurrencePeriod"]>): this {
+  public setOccurrencePeriod(
+    value: NonNullable<RiskAssessmentCreateInput["occurrencePeriod"]>,
+  ): this {
     delete this.draft.occurrenceDateTime;
     this.draft.occurrencePeriod = value;
     return this;
@@ -116,13 +122,13 @@ export class RiskAssessmentBuilder {
     return this;
   }
 
-  public setReasonCode(reasonCode: NonNullable<RiskAssessmentCreateInput["reasonCode"]>): this {
-    this.draft.reasonCode = reasonCode;
+  public setReasonCode(reasonCode: CodeableConcept): this {
+    this.draft.reasonCode = [reasonCode];
     return this;
   }
 
   public setReasonReference(reference: Reference): this {
-    this.draft.reasonReference = reference;
+    this.draft.reasonReference = [reference];
     return this;
   }
 

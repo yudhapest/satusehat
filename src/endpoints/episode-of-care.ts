@@ -1,84 +1,29 @@
-import { z } from "zod";
-
-import { type Transport } from "../client/transport";
+import type { Transport } from "../http/transport";
 import {
+  type EpisodeOfCare,
   EpisodeOfCareBundleSchema,
+  type EpisodeOfCareCreateInput,
   EpisodeOfCareCreateSchema,
-  EpisodeOfCarePatchSchema,
   EpisodeOfCareSchema,
+  type EpisodeOfCareSearchParams,
   EpisodeOfCareSearchParamsSchema,
-  EpisodeOfCareUpdateParamsSchema,
+  type EpisodeOfCareSearchResponse,
 } from "../schemas/episode-of-care";
-import type {
+import { type ResourceClient, createResourceClient } from "./resource-client";
+
+export type EpisodeOfCareClient = ResourceClient<
   EpisodeOfCareCreateInput,
-  EpisodeOfCarePatchInput,
+  EpisodeOfCare,
   EpisodeOfCareSearchParams,
-} from "../schemas/episode-of-care";
+  EpisodeOfCareSearchResponse
+>;
 
-const EpisodeOfCareIdParamsSchema = z.object({
-  id: z.string().min(1),
-});
-
-export function createEpisodeOfCareClient(transport: Transport) {
-  return {
-    create(input: EpisodeOfCareCreateInput, signal?: AbortSignal) {
-      return transport.request({
-        method: "POST",
-        path: "/EpisodeOfCare",
-        body: input,
-        bodySchema: EpisodeOfCareCreateSchema,
-        responseSchema: EpisodeOfCareSchema,
-        ...(signal ? { signal } : {}),
-      });
-    },
-
-    getById(input: { id: string; signal?: AbortSignal }) {
-      const parsed = EpisodeOfCareIdParamsSchema.parse({ id: input.id });
-
-      return transport.request({
-        method: "GET",
-        path: `/EpisodeOfCare/${parsed.id}`,
-        responseSchema: EpisodeOfCareSchema,
-        ...(input.signal ? { signal: input.signal } : {}),
-      });
-    },
-
-    search(input: EpisodeOfCareSearchParams, signal?: AbortSignal) {
-      return transport.request({
-        method: "GET",
-        path: "/EpisodeOfCare",
-        query: input,
-        querySchema: EpisodeOfCareSearchParamsSchema,
-        responseSchema: EpisodeOfCareBundleSchema,
-        ...(signal ? { signal } : {}),
-      });
-    },
-
-    patch(input: { id: string; body: EpisodeOfCarePatchInput; signal?: AbortSignal }) {
-      const params = EpisodeOfCareUpdateParamsSchema.parse({ id: input.id });
-
-      return transport.request({
-        method: "PATCH",
-        path: `/EpisodeOfCare/${params.id}`,
-        body: input.body,
-        bodySchema: EpisodeOfCarePatchSchema,
-        responseSchema: EpisodeOfCareSchema,
-        ...(input.signal ? { signal: input.signal } : {}),
-      });
-    },
-
-    update(input: { id: string; body: EpisodeOfCareCreateInput; signal?: AbortSignal }) {
-      const params = EpisodeOfCareUpdateParamsSchema.parse({ id: input.id });
-
-      return transport.request({
-        method: "PUT",
-        path: `/EpisodeOfCare/${params.id}`,
-        body: input.body,
-        bodySchema: EpisodeOfCareCreateSchema,
-        resourceId: params.id,
-        responseSchema: EpisodeOfCareSchema,
-        ...(input.signal ? { signal: input.signal } : {}),
-      });
-    },
-  };
+export function createEpisodeOfCareClient(transport: Transport): EpisodeOfCareClient {
+  return createResourceClient(transport, {
+    resourceType: "EpisodeOfCare",
+    createSchema: EpisodeOfCareCreateSchema,
+    resourceSchema: EpisodeOfCareSchema,
+    bundleSchema: EpisodeOfCareBundleSchema,
+    searchParamsSchema: EpisodeOfCareSearchParamsSchema,
+  });
 }

@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 
-import { createSatuSehatClient, SatuSehatValidationError } from "../src";
+import { SatuSehatValidationError, createSatuSehatClient } from "../src";
 import { expect } from "./helpers/expect";
 
 const medicationRequestPayload = {
@@ -196,7 +196,7 @@ describe("medicationRequest endpoint", () => {
 
     expect((capturedBody as { resourceType: string }).resourceType).toBe("MedicationRequest");
     expect(medicationRequest.id).toBe("cf92db3e-a044-4e15-83fb-b7ec3a30ba76");
-    expect(medicationRequest.medicationReference.reference).toBe(
+    expect(medicationRequest.medicationReference?.reference).toBe(
       "Medication/8f299a19-5887-4b8e-90a2-c2c15ecbe1d1",
     );
   });
@@ -237,9 +237,7 @@ describe("medicationRequest endpoint", () => {
       ],
     });
 
-    await expect(
-      client.medicationRequest.create(medicationRequestPayload),
-    ).resolves.toMatchObject({
+    await expect(client.medicationRequest.create(medicationRequestPayload)).resolves.toMatchObject({
       identifier: [
         {
           system: "http://sys-ids.kemkes.go.id/prescription-item/10000004",

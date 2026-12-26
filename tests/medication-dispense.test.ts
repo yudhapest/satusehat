@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 
-import { createSatuSehatClient, SatuSehatValidationError } from "../src";
+import { SatuSehatValidationError, createSatuSehatClient } from "../src";
 import { expect } from "./helpers/expect";
 
 const medicationDispensePayload = {
@@ -145,13 +145,9 @@ describe("medicationDispense endpoint", () => {
       },
     });
 
-    const medicationDispense = await client.medicationDispense.create(
-      medicationDispensePayload,
-    );
+    const medicationDispense = await client.medicationDispense.create(medicationDispensePayload);
 
-    expect((capturedBody as { resourceType: string }).resourceType).toBe(
-      "MedicationDispense",
-    );
+    expect((capturedBody as { resourceType: string }).resourceType).toBe("MedicationDispense");
     expect(medicationDispense.id).toBe("a105b589-d571-4be6-bb0e-98b4be891e14");
     expect(medicationDispense.authorizingPrescription?.[0]?.reference).toBe(
       "MedicationRequest/cf92db3e-a044-4e15-83fb-b7ec3a30ba76",

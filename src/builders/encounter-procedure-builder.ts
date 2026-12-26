@@ -1,21 +1,19 @@
-import { ProcedureCreateSchema } from "../schemas/procedure";
-import type { Reference } from "../schemas/common";
-import type {
-  ProcedureCreateInput,
-  ProcedureFocalDevice,
-  ProcedureIdentifier,
-  ProcedureNote,
-  ProcedurePerformer,
+import type { Reference } from "../schemas/data-types";
+import {
+  type ProcedureCreateInput,
+  ProcedureCreateSchema,
+  type ProcedureFocalDevice,
+  type ProcedureIdentifier,
+  type ProcedureNote,
+  type ProcedurePerformer,
 } from "../schemas/procedure";
-
-type ProcedureMutableInput = Partial<
-  Omit<ProcedureCreateInput, "resourceType" | "subject" | "encounter">
->;
+import type { ResourceOverrides } from "./resource-overrides";
 
 export interface EncounterProcedureBuilderInput {
   subject: Reference;
   encounter: Reference;
-  procedure: Pick<ProcedureCreateInput, "status" | "code"> & ProcedureMutableInput;
+  procedure: Pick<ProcedureCreateInput, "status" | "code"> &
+    ResourceOverrides<ProcedureCreateInput>;
 }
 
 export class EncounterProcedureBuilder {
@@ -40,7 +38,7 @@ export class EncounterProcedureBuilder {
     return this;
   }
 
-  public mergeProcedure(input: ProcedureMutableInput): this {
+  public merge(input: ResourceOverrides<ProcedureCreateInput>): this {
     this.procedureDraft = ProcedureCreateSchema.parse({
       ...this.procedureDraft,
       ...input,
@@ -94,10 +92,7 @@ export class EncounterProcedureBuilder {
   public addComplication(
     complication: NonNullable<ProcedureCreateInput["complication"]>[number],
   ): this {
-    this.procedureDraft.complication = [
-      ...(this.procedureDraft.complication ?? []),
-      complication,
-    ];
+    this.procedureDraft.complication = [...(this.procedureDraft.complication ?? []), complication];
     return this;
   }
 
@@ -187,8 +182,18 @@ export class EncounterProcedureBuilder {
     return this;
   }
 
-  public buildProcedure(): ProcedureCreateInput {
+  public build(): ProcedureCreateInput {
     return ProcedureCreateSchema.parse(this.procedureDraft);
+  }
+
+  /** @deprecated Use `merge()`. */
+  public mergeProcedure(input: ResourceOverrides<ProcedureCreateInput>): this {
+    return this.merge(input);
+  }
+
+  /** @deprecated Use `build()`. */
+  public buildProcedure(): ProcedureCreateInput {
+    return this.build();
   }
 }
 

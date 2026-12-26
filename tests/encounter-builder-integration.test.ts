@@ -1,10 +1,7 @@
 import { describe, test } from "node:test";
 
-import {
-  createEncounterBuilder,
-  createServiceRequestSpecimenObservationBuilder,
-} from "../src";
 import type { EncounterCreateInput } from "../src";
+import { createEncounterBuilder, createServiceRequestSpecimenObservationBuilder } from "../src";
 import { createEncounterFixture } from "./fixtures/encounter";
 import { expect } from "./helpers/expect";
 
@@ -100,6 +97,6 @@ describe("encounter builder integration", () => {
     expect(serviceRequest.subject).toEqual(encounterDraft.subject);
     expect(serviceRequest.encounter?.reference).toBe("Encounter/enc-123");
     expect(observation.subject).toEqual(encounterDraft.subject);
-    expect(observation.encounter.reference).toBe("Encounter/enc-123");
+    expect(observation.encounter?.reference).toBe("Encounter/enc-123");
   });
 });

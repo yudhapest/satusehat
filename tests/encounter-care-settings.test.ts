@@ -1,6 +1,14 @@
 import { describe, test } from "node:test";
 
 import {
+  ENCOUNTER_ADMIT_SOURCES,
+  ENCOUNTER_DIAGNOSIS_USES,
+  ENCOUNTER_DISCHARGE_DISPOSITIONS,
+  ENCOUNTER_INPATIENT_SERVICE_CLASSES,
+  ENCOUNTER_NOVELTY_CODES,
+  ENCOUNTER_OUTPATIENT_SERVICE_CLASSES,
+  ENCOUNTER_UPGRADE_CLASSES,
+  SatuSehatValidationError,
   createEmergencyEncounterHistory,
   createEncounterAdmitSource,
   createEncounterBuilder,
@@ -13,14 +21,6 @@ import {
   createEncounterLocationServiceClassExtension,
   createEncounterNoveltyExtension,
   createSatuSehatClient,
-  ENCOUNTER_ADMIT_SOURCES,
-  ENCOUNTER_DIAGNOSIS_USES,
-  ENCOUNTER_DISCHARGE_DISPOSITIONS,
-  ENCOUNTER_INPATIENT_SERVICE_CLASSES,
-  ENCOUNTER_NOVELTY_CODES,
-  ENCOUNTER_OUTPATIENT_SERVICE_CLASSES,
-  ENCOUNTER_UPGRADE_CLASSES,
-  SatuSehatValidationError,
   type EncounterAdmitSourceCode,
   type EncounterDiagnosisUseCode,
   type EncounterDischargeDispositionCode,
@@ -30,10 +30,10 @@ import {
   type EncounterUpgradeClass,
 } from "../src";
 import {
-  EncounterCreateSchema,
+  EncounterDraftSchema,
   EncounterHospitalizationSchema,
-  EncounterSchema,
   EncounterLocationServiceClassExtensionSchema,
+  EncounterSchema,
   EncounterUpdateSchema,
 } from "../src/schemas/encounter";
 import { expect } from "./helpers/expect";
@@ -267,7 +267,7 @@ describe("submission rules", () => {
         throw new Error("Request must not be sent for an invalid payload");
       },
     });
-    const body = EncounterCreateSchema.parse({
+    const body = EncounterDraftSchema.parse({
       resourceType: "Encounter",
       identifier: [base.identifier],
       status: "in-progress",
@@ -299,7 +299,7 @@ describe("submission rules", () => {
   });
 
   test("accepts Encounter-level extensions", () => {
-    const encounter = EncounterCreateSchema.parse({
+    const encounter = EncounterDraftSchema.parse({
       ...createEncounterBuilder({
         ...base,
         preset: "outpatient",
@@ -532,7 +532,7 @@ describe("regressions", () => {
     };
 
     expect(() => EncounterSchema.parse({ ...stored, id: "enc-1" })).not.toThrow();
-    expect(() => EncounterCreateSchema.parse(stored)).toThrow(
+    expect(() => EncounterDraftSchema.parse(stored)).toThrow(
       "hospitalization.admitSource must use one of",
     );
   });

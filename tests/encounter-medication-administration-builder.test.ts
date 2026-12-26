@@ -1,11 +1,11 @@
 import { describe, test } from "node:test";
 
+import type { EncounterCreateInput } from "../src";
 import {
   createEmergencyEncounterHistory,
   createEncounterBuilder,
   createEncounterMedicationAdministrationBuilder,
 } from "../src";
-import type { EncounterCreateInput } from "../src";
 import { createEncounterFixture } from "./fixtures/encounter";
 import { expect } from "./helpers/expect";
 
@@ -82,15 +82,13 @@ describe("encounter -> medication administration builder", () => {
         text: "Obat diberikan setelah pasien stabil di area observasi.",
       });
 
-    const medicationAdministration = builder.buildMedicationAdministration();
+    const medicationAdministration = builder.build();
 
     expect(medicationAdministration.resourceType).toBe("MedicationAdministration");
     expect(medicationAdministration.subject.reference).toBe("Patient/100000030009");
     expect(medicationAdministration.context?.reference).toBe("Encounter/enc-123");
     expect(medicationAdministration.medicationReference?.reference).toBe("Medication/med-123");
-    expect(medicationAdministration.performer?.[0]?.actor.reference).toBe(
-      "Practitioner/N10000001",
-    );
+    expect(medicationAdministration.performer?.[0]?.actor.reference).toBe("Practitioner/N10000001");
     expect(medicationAdministration.note?.[0]?.text).toBe(
       "Obat diberikan setelah pasien stabil di area observasi.",
     );
@@ -131,7 +129,7 @@ describe("encounter -> medication administration builder", () => {
         start: "2024-04-03T01:20:00+00:00",
         end: "2024-04-03T01:35:00+00:00",
       })
-      .mergeMedicationAdministration({
+      .merge({
         category: {
           coding: [
             {
@@ -144,7 +142,7 @@ describe("encounter -> medication administration builder", () => {
       })
       .setStatus("completed");
 
-    const medicationAdministration = builder.buildMedicationAdministration();
+    const medicationAdministration = builder.build();
 
     expect(medicationAdministration.subject.reference).toBe("Patient/new");
     expect(medicationAdministration.context?.reference).toBe("Encounter/new");
@@ -210,8 +208,7 @@ describe("encounter -> medication administration builder", () => {
         text: "Parasetamol oral diberikan setelah dokter IGD menyelesaikan asesmen awal.",
       });
 
-    const medicationAdministration =
-      medicationAdministrationBuilder.buildMedicationAdministration();
+    const medicationAdministration = medicationAdministrationBuilder.build();
 
     expect(medicationAdministration.subject).toEqual(encounterDraft.subject);
     expect(medicationAdministration.context?.reference).toBe("Encounter/enc-igd-1");
@@ -244,7 +241,7 @@ describe("encounter -> medication administration builder", () => {
       },
     }).clearEffective();
 
-    expect(() => builder.buildMedicationAdministration()).toThrow(
+    expect(() => builder.build()).toThrow(
       "MedicationAdministration requires either effectiveDateTime or effectivePeriod",
     );
   });

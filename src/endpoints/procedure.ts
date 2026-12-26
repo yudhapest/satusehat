@@ -1,84 +1,29 @@
-import { z } from "zod";
-
-import { type Transport } from "../client/transport";
+import type { Transport } from "../http/transport";
 import {
+  type Procedure,
   ProcedureBundleSchema,
+  type ProcedureCreateInput,
   ProcedureCreateSchema,
-  ProcedurePatchSchema,
   ProcedureSchema,
+  type ProcedureSearchParams,
   ProcedureSearchParamsSchema,
-  ProcedureUpdateParamsSchema,
+  type ProcedureSearchResponse,
 } from "../schemas/procedure";
-import type {
+import { type ResourceClient, createResourceClient } from "./resource-client";
+
+export type ProcedureClient = ResourceClient<
   ProcedureCreateInput,
-  ProcedurePatchInput,
+  Procedure,
   ProcedureSearchParams,
-} from "../schemas/procedure";
+  ProcedureSearchResponse
+>;
 
-const ProcedureIdParamsSchema = z.object({
-  id: z.string().min(1),
-});
-
-export function createProcedureClient(transport: Transport) {
-  return {
-    create(input: ProcedureCreateInput, signal?: AbortSignal) {
-      return transport.request({
-        method: "POST",
-        path: "/Procedure",
-        body: input,
-        bodySchema: ProcedureCreateSchema,
-        responseSchema: ProcedureSchema,
-        ...(signal ? { signal } : {}),
-      });
-    },
-
-    getById(input: { id: string; signal?: AbortSignal }) {
-      const parsed = ProcedureIdParamsSchema.parse({ id: input.id });
-
-      return transport.request({
-        method: "GET",
-        path: `/Procedure/${parsed.id}`,
-        responseSchema: ProcedureSchema,
-        ...(input.signal ? { signal: input.signal } : {}),
-      });
-    },
-
-    search(input: ProcedureSearchParams, signal?: AbortSignal) {
-      return transport.request({
-        method: "GET",
-        path: "/Procedure",
-        query: input,
-        querySchema: ProcedureSearchParamsSchema,
-        responseSchema: ProcedureBundleSchema,
-        ...(signal ? { signal } : {}),
-      });
-    },
-
-    patch(input: { id: string; body: ProcedurePatchInput; signal?: AbortSignal }) {
-      const params = ProcedureUpdateParamsSchema.parse({ id: input.id });
-
-      return transport.request({
-        method: "PATCH",
-        path: `/Procedure/${params.id}`,
-        body: input.body,
-        bodySchema: ProcedurePatchSchema,
-        responseSchema: ProcedureSchema,
-        ...(input.signal ? { signal: input.signal } : {}),
-      });
-    },
-
-    update(input: { id: string; body: ProcedureCreateInput; signal?: AbortSignal }) {
-      const params = ProcedureUpdateParamsSchema.parse({ id: input.id });
-
-      return transport.request({
-        method: "PUT",
-        path: `/Procedure/${params.id}`,
-        body: input.body,
-        bodySchema: ProcedureCreateSchema,
-        resourceId: params.id,
-        responseSchema: ProcedureSchema,
-        ...(input.signal ? { signal: input.signal } : {}),
-      });
-    },
-  };
+export function createProcedureClient(transport: Transport): ProcedureClient {
+  return createResourceClient(transport, {
+    resourceType: "Procedure",
+    createSchema: ProcedureCreateSchema,
+    resourceSchema: ProcedureSchema,
+    bundleSchema: ProcedureBundleSchema,
+    searchParamsSchema: ProcedureSearchParamsSchema,
+  });
 }

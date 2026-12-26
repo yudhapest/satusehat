@@ -1,13 +1,17 @@
 import { z } from "zod";
 
+import { createSearchBundleSchema } from "./bundle";
 import {
   CodeableConceptSchema,
-  createSearchBundleSchema,
   IdentifierSchema,
   MetaSchema,
   PeriodSchema,
+  QuantityComparatorSchema,
   ReferenceSchema,
-} from "./common";
+} from "./data-types";
+import type { ReplacePatchInput, ReplacePatchOperation } from "./patch";
+import { RESOURCE_FIELDS } from "./resource";
+import { COMMON_SEARCH_PARAMS } from "./search-params";
 
 export const NutritionOrderIdentifierSchema = IdentifierSchema.extend({
   value: z.string().min(1).optional(),
@@ -39,6 +43,7 @@ export const NutritionOrderPrioritySchema = z.enum(["routine", "urgent", "asap",
 
 export const NutritionOrderQuantitySchema = z.object({
   value: z.union([z.number(), z.string()]),
+  comparator: QuantityComparatorSchema.optional(),
   unit: z.string().optional(),
   system: z.string().optional(),
   code: z.string().optional(),
@@ -116,14 +121,6 @@ export const NutritionOrderEnteralFormulaSchema = z.object({
   administrationInstruction: z.string().optional(),
 });
 
-export const NutritionOrderPatchOperationSchema = z.object({
-  op: z.literal("replace"),
-  path: z.string().min(1),
-  value: z.unknown(),
-});
-
-export const NutritionOrderPatchSchema = z.array(NutritionOrderPatchOperationSchema).min(1);
-
 export const NutritionOrderNoteSchema = z.object({
   authorReference: ReferenceSchema.optional(),
   authorString: z.string().min(1).optional(),
@@ -131,14 +128,15 @@ export const NutritionOrderNoteSchema = z.object({
   text: z.string().min(1),
 });
 
-const NutritionOrderSearchParamsObjectSchema = z.object({
+const NutritionOrderSearchParamsObjectSchema = z.strictObject({
+  ...COMMON_SEARCH_PARAMS,
   patient: z.string().min(1).optional(),
   subject: z.string().min(1).optional(),
   encounter: z.guid().optional(),
 });
 
-export const NutritionOrderSearchParamsSchema = NutritionOrderSearchParamsObjectSchema
-  .superRefine((value, ctx) => {
+export const NutritionOrderSearchParamsSchema = NutritionOrderSearchParamsObjectSchema.superRefine(
+  (value, ctx) => {
     if (value.patient && value.subject) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -157,10 +155,12 @@ export const NutritionOrderSearchParamsSchema = NutritionOrderSearchParamsObject
       message: "Use at least one NutritionOrder search parameter: patient, subject, or encounter",
       path: ["patient"],
     });
-  });
+  },
+);
 
 export const NutritionOrderNormalizedSearchParamsSchema = z
   .object({
+    ...COMMON_SEARCH_PARAMS,
     patient: z.string().min(1).optional(),
     encounter: z.guid().optional(),
   })
@@ -178,6 +178,7 @@ export const NutritionOrderNormalizedSearchParamsSchema = z
 
 const NutritionOrderBaseObjectSchema = z.object({
   resourceType: z.literal("NutritionOrder"),
+  ...RESOURCE_FIELDS,
   identifier: z.array(NutritionOrderIdentifierSchema).optional(),
   instantiatesCanonical: z.array(z.string().min(1)).optional(),
   instantiatesUri: z.array(z.string().min(1)).optional(),
@@ -232,10 +233,6 @@ export const NutritionOrderSchema = NutritionOrderBaseObjectSchema.extend({
   meta: MetaSchema.optional(),
 }).superRefine(validateNutritionOrderPatientAlias);
 
-export const NutritionOrderUpdateParamsSchema = z.object({
-  id: z.string().min(1),
-});
-
 export const NutritionOrderBundleSchema = createSearchBundleSchema(NutritionOrderSchema);
 
 export type NutritionOrderIdentifier = z.infer<typeof NutritionOrderIdentifierSchema>;
@@ -246,12 +243,8 @@ export type NutritionOrderQuantity = z.infer<typeof NutritionOrderQuantitySchema
 export type NutritionOrderRatio = z.infer<typeof NutritionOrderRatioSchema>;
 export type NutritionOrderTimingRepeat = z.infer<typeof NutritionOrderTimingRepeatSchema>;
 export type NutritionOrderTiming = z.infer<typeof NutritionOrderTimingSchema>;
-export type NutritionOrderOralDietNutrient = z.infer<
-  typeof NutritionOrderOralDietNutrientSchema
->;
-export type NutritionOrderOralDietTexture = z.infer<
-  typeof NutritionOrderOralDietTextureSchema
->;
+export type NutritionOrderOralDietNutrient = z.infer<typeof NutritionOrderOralDietNutrientSchema>;
+export type NutritionOrderOralDietTexture = z.infer<typeof NutritionOrderOralDietTextureSchema>;
 export type NutritionOrderOralDiet = z.infer<typeof NutritionOrderOralDietSchema>;
 export type NutritionOrderSupplement = z.infer<typeof NutritionOrderSupplementSchema>;
 export type NutritionOrderEnteralFormulaAdministration = z.infer<
@@ -259,8 +252,8 @@ export type NutritionOrderEnteralFormulaAdministration = z.infer<
 >;
 export type NutritionOrderEnteralFormula = z.infer<typeof NutritionOrderEnteralFormulaSchema>;
 export type NutritionOrderNote = z.infer<typeof NutritionOrderNoteSchema>;
-export type NutritionOrderPatchOperation = z.infer<typeof NutritionOrderPatchOperationSchema>;
-export type NutritionOrderPatchInput = z.infer<typeof NutritionOrderPatchSchema>;
+export type NutritionOrderPatchOperation = ReplacePatchOperation;
+export type NutritionOrderPatchInput = ReplacePatchInput;
 export type NutritionOrder = z.infer<typeof NutritionOrderSchema>;
 export type NutritionOrderCreateInput = z.infer<typeof NutritionOrderCreateSchema>;
 export type NutritionOrderSearchParams = z.infer<typeof NutritionOrderSearchParamsSchema>;

@@ -132,7 +132,7 @@ const conditionBuilder = createEncounterConditionBuilder({
   text: "Diagnosis kerja awal setelah triase.",
 });
 
-const condition = await client.condition.create(conditionBuilder.buildCondition());
+const condition = await client.condition.create(conditionBuilder.build());
 
 const diagnosisEntry = createEncounterDiagnosis({
   conditionId: condition.id,
@@ -145,15 +145,15 @@ Kalau aplikasi kamu ingin menulis ulang diagnosis final ke resource `Encounter`,
 
 - `setSubject(reference)`
 - `setEncounter(reference)`
-- `mergeCondition(partialCondition)`
+- `merge(partialCondition)`
 - `addCategory(codeableConcept)`
 - `addNote(note)`
-- `buildCondition()`
+- `build()`
 - `buildEncounterDiagnosis({ conditionId | conditionReference, use?, rank? })`
 - `createEncounterDiagnosis({ conditionId | conditionReference, use?, rank? })`
 
 ## Catatan
 
-- `buildCondition()` selalu menghasilkan payload `Condition` yang valid terhadap schema SDK.
+- `build()` selalu menghasilkan payload `Condition` yang valid terhadap schema SDK.
 - Jika category tidak diberikan, helper akan mengisi `encounter-diagnosis` sebagai default.
 - `buildEncounterDiagnosis(...)` dan `createEncounterDiagnosis(...)` butuh `conditionId` atau `conditionReference` karena link diagnosis baru aman dibuat setelah resource `Condition` diketahui.

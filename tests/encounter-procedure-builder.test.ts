@@ -1,11 +1,11 @@
 import { describe, test } from "node:test";
 
+import type { EncounterCreateInput } from "../src";
 import {
   createEmergencyEncounterHistory,
   createEncounterBuilder,
   createEncounterProcedureBuilder,
 } from "../src";
-import type { EncounterCreateInput } from "../src";
 import { createEncounterFixture } from "./fixtures/encounter";
 import { expect } from "./helpers/expect";
 
@@ -87,16 +87,14 @@ describe("encounter -> procedure builder", () => {
         text: "USG bedside dilakukan setelah evaluasi awal IGD.",
       });
 
-    const procedure = builder.buildProcedure();
+    const procedure = builder.build();
 
     expect(procedure.resourceType).toBe("Procedure");
     expect(procedure.subject.reference).toBe("Patient/100000030009");
     expect(procedure.encounter.reference).toBe("Encounter/enc-123");
     expect(procedure.performer?.[0]?.actor.reference).toBe("Practitioner/N10000006");
     expect(procedure.reasonCode?.[0]?.coding?.[0]?.code).toBe("R07.4");
-    expect(procedure.note?.[0]?.text).toBe(
-      "USG bedside dilakukan setelah evaluasi awal IGD.",
-    );
+    expect(procedure.note?.[0]?.text).toBe("USG bedside dilakukan setelah evaluasi awal IGD.");
   });
 
   test("keeps shared subject and encounter in sync and normalizes performed choice", () => {
@@ -131,7 +129,7 @@ describe("encounter -> procedure builder", () => {
         start: "2024-04-03T01:20:00+00:00",
         end: "2024-04-03T01:35:00+00:00",
       })
-      .mergeProcedure({
+      .merge({
         status: "completed",
       })
       .setOutcome({
@@ -144,7 +142,7 @@ describe("encounter -> procedure builder", () => {
         ],
       });
 
-    const procedure = builder.buildProcedure();
+    const procedure = builder.build();
 
     expect(procedure.subject.reference).toBe("Patient/new");
     expect(procedure.encounter.reference).toBe("Encounter/new");
@@ -238,7 +236,7 @@ describe("encounter -> procedure builder", () => {
         text: "EKG 12 sadapan dilakukan setelah pasien dipindahkan ke area observasi IGD.",
       });
 
-    const procedure = procedureBuilder.buildProcedure();
+    const procedure = procedureBuilder.build();
 
     expect(procedure.subject).toEqual(encounterDraft.subject);
     expect(procedure.encounter.reference).toBe("Encounter/enc-igd-1");

@@ -24,34 +24,11 @@ Membangun library TypeScript untuk membungkus Satu Sehat API dengan karakteristi
 - Schema validation: Zod
 - Testing: `node:test` via `tsx --test`
 - Build: `tsc` untuk typecheck dan declaration, `esbuild` untuk output distribusi
-- Lint/formatting: bisa ditambahkan setelah fondasi package siap
+- Formatting: Prettier (`npm run format`)
 
-## Struktur Folder yang Disarankan
+## Struktur Folder
 
-```text
-src/
-  client/
-    create-client.ts
-    transport.ts
-    auth.ts
-  core/
-    errors.ts
-    result.ts
-    types.ts
-  schemas/
-    common.ts
-    patient.ts
-    encounter.ts
-  endpoints/
-    patient/
-      get-patient.ts
-      search-patient.ts
-    encounter/
-      create-encounter.ts
-  index.ts
-tests/
-docs/
-```
+Lihat [Arsitektur](./architecture.md) untuk lapisan, aturan penamaan, dan cara menambah resource.
 
 ## Desain API Library
 
@@ -64,7 +41,7 @@ const client = createSatuSehatClient({
 });
 
 const patient = await client.patient.getById({
-  patientId: "123",
+  id: "123",
 });
 ```
 

@@ -1,9 +1,10 @@
 import { describe, test } from "node:test";
 
+import type { EncounterCreateInput } from "../src";
 import {
-  createEncounterClassFromConsultationMethod,
   createEmergencyEncounterHistory,
   createEncounterBuilder,
+  createEncounterClassFromConsultationMethod,
   createEncounterHospitalization,
   createEncounterIdentifier,
   createEncounterLocation,
@@ -13,7 +14,6 @@ import {
   createEncounterStatusTimeline,
   withEncounterLocationServiceClass,
 } from "../src";
-import type { EncounterCreateInput } from "../src";
 import { createEncounterFixture } from "./fixtures/encounter";
 import { expect } from "./helpers/expect";
 
@@ -46,10 +46,7 @@ function toBuilderInput(fixture: EncounterCreateInput) {
 describe("encounter builder", () => {
   test("provides antrean-friendly helper values for identifier, participant, location, service provider, and status timeline", () => {
     const identifier = createEncounterIdentifier("100025939", "ANTRI-88537");
-    const serviceProvider = createEncounterServiceProviderReference(
-      "100025939",
-      "RS SATUSEHAT",
-    );
+    const serviceProvider = createEncounterServiceProviderReference("100025939", "RS SATUSEHAT");
     const participant = createEncounterParticipant({
       practitionerId: "10006330933",
       display: "dr. Asih Aprilya, Sp. KFR, M.Ked.Klin",

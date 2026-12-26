@@ -1,14 +1,17 @@
 import { z } from "zod";
 
+import { createSearchBundleSchema } from "./bundle";
 import {
   AttachmentSchema,
   CodeableConceptSchema,
-  createSearchBundleSchema,
   IdentifierSchema,
   MetaSchema,
   PeriodSchema,
   ReferenceSchema,
-} from "./common";
+} from "./data-types";
+import type { ReplacePatchInput, ReplacePatchOperation } from "./patch";
+import { createOfficialIdentifiersSchema, RESOURCE_FIELDS } from "./resource";
+import { COMMON_SEARCH_PARAMS } from "./search-params";
 
 export const DiagnosticReportIdentifierSchema = IdentifierSchema.extend({
   system: z
@@ -35,8 +38,10 @@ export const DiagnosticReportStatusSchema = z.enum([
 
 export const DiagnosticReportCodingSchema = z.object({
   system: z.string().min(1),
+  version: z.string().optional(),
   code: z.string().min(1),
   display: z.string().optional(),
+  userSelected: z.boolean().optional(),
 });
 
 export const DiagnosticReportRequiredCodeableConceptSchema = CodeableConceptSchema.extend({
@@ -48,19 +53,14 @@ export const DiagnosticReportMediaSchema = z.object({
   link: ReferenceSchema,
 });
 
-export const DiagnosticReportPatchOperationSchema = z.object({
-  op: z.literal("replace"),
-  path: z.string().min(1),
-  value: z.unknown(),
-});
-
-export const DiagnosticReportPatchSchema = z.array(DiagnosticReportPatchOperationSchema).min(1);
-
 export const DiagnosticReportSearchParamsSchema = z
   .object({
+    ...COMMON_SEARCH_PARAMS,
     subject: z.string().min(1).optional(),
     encounter: z.guid().optional(),
     specimen: z.guid().optional(),
+    "based-on": z.guid().optional(),
+    performer: z.string().min(1).optional(),
   })
   .superRefine((value, ctx) => {
     const hasSubject = Boolean(value.subject);
@@ -82,14 +82,16 @@ export const DiagnosticReportSearchParamsSchema = z
 
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
-      message: 'Use one DiagnosticReport search mode: subject and/or encounter, or subject with "specimen"',
+      message:
+        'Use one DiagnosticReport search mode: subject and/or encounter, or subject with "specimen"',
       path: ["subject"],
     });
   });
 
 export const DiagnosticReportBaseSchema = z.object({
   resourceType: z.literal("DiagnosticReport"),
-  identifier: z.array(DiagnosticReportIdentifierSchema).optional(),
+  ...RESOURCE_FIELDS,
+  identifier: createOfficialIdentifiersSchema(DiagnosticReportIdentifierSchema).optional(),
   basedOn: z.array(ReferenceSchema).optional(),
   status: DiagnosticReportStatusSchema,
   category: z.array(CodeableConceptSchema).optional(),
@@ -117,10 +119,8 @@ export const DiagnosticReportCreateSchema = DiagnosticReportBaseSchema;
 export const DiagnosticReportSchema = DiagnosticReportBaseSchema.extend({
   id: z.string().min(1),
   meta: MetaSchema.optional(),
-});
-
-export const DiagnosticReportUpdateParamsSchema = z.object({
-  id: z.string().min(1),
+  identifier: z.array(IdentifierSchema).optional(),
+  encounter: ReferenceSchema.optional(),
 });
 
 export const DiagnosticReportBundleSchema = createSearchBundleSchema(DiagnosticReportSchema);
@@ -129,8 +129,8 @@ export type DiagnosticReportIdentifier = z.infer<typeof DiagnosticReportIdentifi
 export type DiagnosticReportStatus = z.infer<typeof DiagnosticReportStatusSchema>;
 export type DiagnosticReportCoding = z.infer<typeof DiagnosticReportCodingSchema>;
 export type DiagnosticReportMedia = z.infer<typeof DiagnosticReportMediaSchema>;
-export type DiagnosticReportPatchOperation = z.infer<typeof DiagnosticReportPatchOperationSchema>;
-export type DiagnosticReportPatchInput = z.infer<typeof DiagnosticReportPatchSchema>;
+export type DiagnosticReportPatchOperation = ReplacePatchOperation;
+export type DiagnosticReportPatchInput = ReplacePatchInput;
 export type DiagnosticReport = z.infer<typeof DiagnosticReportSchema>;
 export type DiagnosticReportCreateInput = z.infer<typeof DiagnosticReportCreateSchema>;
 export type DiagnosticReportSearchParams = z.infer<typeof DiagnosticReportSearchParamsSchema>;

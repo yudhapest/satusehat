@@ -18,21 +18,20 @@ Dokumentasi resmi SATUSEHAT yang menjadi acuan:
 
 Saat ini query yang dimodelkan adalah:
 
-- `patient`
 - `subject`
+- `patient` (alias)
 - `encounter`
 
 Mode search yang didukung:
 
-- `patient` dan/atau `encounter`
 - `subject` dan/atau `encounter`
 - `encounter` saja
 
-Parameter `subject` disediakan sebagai alias kompatibilitas dan akan dinormalisasi menjadi `patient` saat request dikirim.
+Server SATUSEHAT mewajibkan `subject`. Parameter `patient` disediakan sebagai alias dan dikirim sebagai `subject`.
 
 ```ts
 const result = await client.carePlan.search({
-  patient: "100000030009",
+  subject: "100000030009",
   encounter: "4f735a03-128b-464d-bf91-e6eacdf1c38f",
 });
 ```
@@ -158,4 +157,4 @@ const updated = await client.carePlan.patch({
 ## Catatan
 
 - SATUSEHAT mensyaratkan `category` untuk use case CarePlan, jadi schema SDK menandainya sebagai field wajib.
-- Untuk pencarian, SDK menormalisasi `subject` menjadi `patient` sebelum request dikirim.
+- Untuk pencarian, SDK mengirim alias `patient` sebagai `subject` sebelum request dikirim.

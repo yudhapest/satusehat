@@ -1,3 +1,22 @@
+import { SatuSehatBuilderError } from "../core/errors";
+import {
+  type AllergyIntoleranceCreateInput,
+  AllergyIntoleranceCreateSchema,
+} from "../schemas/allergy-intolerance";
+import { type ConditionCreateInput, ConditionCreateSchema } from "../schemas/condition";
+import type { Reference } from "../schemas/data-types";
+import type { EncounterDiagnosis } from "../schemas/encounter";
+import {
+  type FamilyMemberHistoryCondition,
+  type FamilyMemberHistoryCreateInput,
+  FamilyMemberHistoryCreateSchema,
+  type FamilyMemberHistoryStatus,
+} from "../schemas/family-member-history";
+import {
+  type MedicationStatementCreateInput,
+  MedicationStatementCreateSchema,
+  type MedicationStatementStatus,
+} from "../schemas/medication-statement";
 import {
   ALLERGY_INTOLERANCE_CLINICAL_STATUSES,
   ALLERGY_INTOLERANCE_REACTION_MANIFESTATIONS,
@@ -5,9 +24,8 @@ import {
   type AllergyIntoleranceClinicalStatusCode,
   type AllergyIntoleranceReactionManifestationCode,
   type AllergyIntoleranceVerificationStatusCode,
-} from "../schemas/allergy-intolerance-terminology";
-import { AllergyIntoleranceCreateSchema } from "../schemas/allergy-intolerance";
-import { KFA_SYSTEM, SNOMED_CT_SYSTEM } from "../schemas/common-terminology";
+} from "../terminology/allergy-intolerance";
+import { KFA_SYSTEM, SNOMED_CT_SYSTEM } from "../terminology/common";
 import {
   CONDITION_CATEGORIES,
   CONDITION_CLINICAL_STATUSES,
@@ -15,30 +33,14 @@ import {
   type ConditionCategoryCode,
   type ConditionClinicalStatusCode,
   type ConditionVerificationStatusCode,
-} from "../schemas/condition-terminology";
-import { ConditionCreateSchema } from "../schemas/condition";
-import { FAMILY_MEMBER_RELATIONSHIPS } from "../schemas/family-member-history-terminology";
-import { FamilyMemberHistoryCreateSchema } from "../schemas/family-member-history";
+} from "../terminology/condition";
+import { FAMILY_MEMBER_RELATIONSHIPS } from "../terminology/family-member-history";
 import {
   MEDICATION_STATEMENT_CATEGORIES,
   type MedicationStatementCategoryCode,
-} from "../schemas/medication-statement-terminology";
-import { MedicationStatementCreateSchema } from "../schemas/medication-statement";
-import { createEncounterDiagnosisUse } from "./encounter-builder";
+} from "../terminology/medication-statement";
+import { createEncounterDiagnosisUse } from "./encounter-elements";
 import { createEncounterDiagnosis } from "./encounter-condition-builder";
-import type { AllergyIntoleranceCreateInput } from "../schemas/allergy-intolerance";
-import type { Reference } from "../schemas/common";
-import type { ConditionCreateInput } from "../schemas/condition";
-import type { EncounterDiagnosis } from "../schemas/encounter";
-import type {
-  FamilyMemberHistoryCondition,
-  FamilyMemberHistoryCreateInput,
-  FamilyMemberHistoryStatus,
-} from "../schemas/family-member-history";
-import type {
-  MedicationStatementCreateInput,
-  MedicationStatementStatus,
-} from "../schemas/medication-statement";
 
 /** A coded value. `system` defaults to SNOMED CT. */
 export interface AnamnesisCodingInput {
@@ -128,7 +130,7 @@ export interface AnamnesisAllergyInput extends AnamnesisNoteInput {
   ];
   /** KFA (drugs, vaccines), WHO ATC (drug classes), or SNOMED CT (food, environment) */
   code: AnamnesisCodingInput;
-  /** Defaults to "active" */
+  /** Defaults to "active", or to no clinicalStatus when verificationStatus is entered-in-error */
   clinicalStatus?: AllergyIntoleranceClinicalStatusCode;
   verificationStatus?: AllergyIntoleranceVerificationStatusCode;
   type?: "allergy" | "intolerance";
@@ -253,15 +255,21 @@ export class AnamnesisBuilder {
   /** Riwayat Alergi: AllergyIntolerance. Requires `recorder` in the context. */
   public buildAllergy(input: AnamnesisAllergyInput): AllergyIntoleranceCreateInput {
     if (!this.context.recorder) {
-      throw new Error("AnamnesisBuilder needs a recorder (Practitioner) to build Riwayat Alergi");
+      throw new SatuSehatBuilderError(
+        "AnamnesisBuilder needs a recorder (Practitioner) to build Riwayat Alergi",
+      );
     }
+
+    // FHIR invariant ait-2: clinicalStatus must be absent when the record is entered-in-error.
+    const clinicalStatus =
+      input.clinicalStatus ??
+      (input.verificationStatus === "entered-in-error" ? undefined : "active");
 
     return AllergyIntoleranceCreateSchema.parse({
       resourceType: "AllergyIntolerance",
-      clinicalStatus: fromTable(
-        ALLERGY_INTOLERANCE_CLINICAL_STATUSES,
-        input.clinicalStatus ?? "active",
-      ),
+      ...(clinicalStatus
+        ? { clinicalStatus: fromTable(ALLERGY_INTOLERANCE_CLINICAL_STATUSES, clinicalStatus) }
+        : {}),
       ...(input.verificationStatus
         ? {
             verificationStatus: fromTable(

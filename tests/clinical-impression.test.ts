@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 
-import { createSatuSehatClient, SatuSehatValidationError } from "../src";
 import type { ClinicalImpressionCreateInput } from "../src";
+import { SatuSehatValidationError, createSatuSehatClient } from "../src";
 import { expect } from "./helpers/expect";
 
 const clinicalImpressionPayload: ClinicalImpressionCreateInput = {

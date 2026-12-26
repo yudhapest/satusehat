@@ -1,84 +1,29 @@
-import { z } from "zod";
-
-import { type Transport } from "../client/transport";
+import type { Transport } from "../http/transport";
 import {
+  type ClinicalImpression,
   ClinicalImpressionBundleSchema,
+  type ClinicalImpressionCreateInput,
   ClinicalImpressionCreateSchema,
-  ClinicalImpressionPatchSchema,
   ClinicalImpressionSchema,
+  type ClinicalImpressionSearchParams,
   ClinicalImpressionSearchParamsSchema,
-  ClinicalImpressionUpdateParamsSchema,
+  type ClinicalImpressionSearchResponse,
 } from "../schemas/clinical-impression";
-import type {
+import { type ResourceClient, createResourceClient } from "./resource-client";
+
+export type ClinicalImpressionClient = ResourceClient<
   ClinicalImpressionCreateInput,
-  ClinicalImpressionPatchInput,
+  ClinicalImpression,
   ClinicalImpressionSearchParams,
-} from "../schemas/clinical-impression";
+  ClinicalImpressionSearchResponse
+>;
 
-const ClinicalImpressionIdParamsSchema = z.object({
-  id: z.string().min(1),
-});
-
-export function createClinicalImpressionClient(transport: Transport) {
-  return {
-    create(input: ClinicalImpressionCreateInput, signal?: AbortSignal) {
-      return transport.request({
-        method: "POST",
-        path: "/ClinicalImpression",
-        body: input,
-        bodySchema: ClinicalImpressionCreateSchema,
-        responseSchema: ClinicalImpressionSchema,
-        ...(signal ? { signal } : {}),
-      });
-    },
-
-    getById(input: { id: string; signal?: AbortSignal }) {
-      const parsed = ClinicalImpressionIdParamsSchema.parse({ id: input.id });
-
-      return transport.request({
-        method: "GET",
-        path: `/ClinicalImpression/${parsed.id}`,
-        responseSchema: ClinicalImpressionSchema,
-        ...(input.signal ? { signal: input.signal } : {}),
-      });
-    },
-
-    search(input: ClinicalImpressionSearchParams, signal?: AbortSignal) {
-      return transport.request({
-        method: "GET",
-        path: "/ClinicalImpression",
-        query: input,
-        querySchema: ClinicalImpressionSearchParamsSchema,
-        responseSchema: ClinicalImpressionBundleSchema,
-        ...(signal ? { signal } : {}),
-      });
-    },
-
-    patch(input: { id: string; body: ClinicalImpressionPatchInput; signal?: AbortSignal }) {
-      const params = ClinicalImpressionUpdateParamsSchema.parse({ id: input.id });
-
-      return transport.request({
-        method: "PATCH",
-        path: `/ClinicalImpression/${params.id}`,
-        body: input.body,
-        bodySchema: ClinicalImpressionPatchSchema,
-        responseSchema: ClinicalImpressionSchema,
-        ...(input.signal ? { signal: input.signal } : {}),
-      });
-    },
-
-    update(input: { id: string; body: ClinicalImpressionCreateInput; signal?: AbortSignal }) {
-      const params = ClinicalImpressionUpdateParamsSchema.parse({ id: input.id });
-
-      return transport.request({
-        method: "PUT",
-        path: `/ClinicalImpression/${params.id}`,
-        body: input.body,
-        bodySchema: ClinicalImpressionCreateSchema,
-        resourceId: params.id,
-        responseSchema: ClinicalImpressionSchema,
-        ...(input.signal ? { signal: input.signal } : {}),
-      });
-    },
-  };
+export function createClinicalImpressionClient(transport: Transport): ClinicalImpressionClient {
+  return createResourceClient(transport, {
+    resourceType: "ClinicalImpression",
+    createSchema: ClinicalImpressionCreateSchema,
+    resourceSchema: ClinicalImpressionSchema,
+    bundleSchema: ClinicalImpressionBundleSchema,
+    searchParamsSchema: ClinicalImpressionSearchParamsSchema,
+  });
 }

@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 
-import { createSatuSehatClient, SatuSehatValidationError } from "../src";
 import type { EpisodeOfCareCreateInput } from "../src";
+import { SatuSehatValidationError, createSatuSehatClient } from "../src";
 import { expect } from "./helpers/expect";
 
 const episodeOfCarePayload: EpisodeOfCareCreateInput = {
@@ -115,14 +115,11 @@ describe("episodeOfCare endpoint", () => {
 
     const result = await client.episodeOfCare.search({
       subject: "100000030009",
-      identifier:
-        "http://sys-ids.kemkes.go.id/episode-of-care/1000004|EOC-PTM-CAD-123",
+      identifier: "http://sys-ids.kemkes.go.id/episode-of-care/1000004|EOC-PTM-CAD-123",
     });
 
     expect(result.total).toBe(1);
-    expect(result.entry?.[0]?.resource.id).toBe(
-      "99d39101-4a41-4414-b1ef-6b45b7d73807",
-    );
+    expect(result.entry?.[0]?.resource.id).toBe("99d39101-4a41-4414-b1ef-6b45b7d73807");
     expect(result.entry?.[0]?.resource.status).toBe("waitlist");
   });
 
@@ -150,9 +147,7 @@ describe("episodeOfCare endpoint", () => {
 
     const episodeOfCare = await client.episodeOfCare.create(episodeOfCarePayload);
 
-    expect((capturedBody as { resourceType: string }).resourceType).toBe(
-      "EpisodeOfCare",
-    );
+    expect((capturedBody as { resourceType: string }).resourceType).toBe("EpisodeOfCare");
     expect(episodeOfCare.id).toBe("99d39101-4a41-4414-b1ef-6b45b7d73807");
     expect(episodeOfCare.identifier?.[0]?.system).toBe(
       "http://sys-ids.kemkes.go.id/episode-of-care/1000004",

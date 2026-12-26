@@ -1,17 +1,15 @@
 import { z } from "zod";
 
-import {
-  CodeableConceptSchema,
-  createSearchBundleSchema,
-  IdentifierSchema,
-  MetaSchema,
-  ReferenceSchema,
-} from "./common";
+import { createSearchBundleSchema } from "./bundle";
+import { CodeableConceptSchema, IdentifierSchema, MetaSchema, ReferenceSchema } from "./data-types";
+import type { ReplacePatchInput, ReplacePatchOperation } from "./patch";
+import { createOfficialIdentifiersSchema, RESOURCE_FIELDS } from "./resource";
+import { COMMON_SEARCH_PARAMS } from "./search-params";
 
-const ImagingStudyIdentifierSystemRegex =
+const IMAGING_STUDY_IDENTIFIER_SYSTEM_PATTERN =
   /^https?:\/\/sys-ids\.kemkes\.go\.id\/(?:acsn|accessionno)\/.+$/;
 
-const ImagingStudySearchIdentifierRegex =
+const IMAGING_STUDY_SEARCH_IDENTIFIER_PATTERN =
   /^https?:\/\/sys-ids\.kemkes\.go\.id\/(?:acsn|accessionno)\/[^|]+\|.+$/;
 
 export const ImagingStudyIdentifierSchema = IdentifierSchema.extend({
@@ -19,7 +17,7 @@ export const ImagingStudyIdentifierSchema = IdentifierSchema.extend({
   system: z
     .string()
     .regex(
-      ImagingStudyIdentifierSystemRegex,
+      IMAGING_STUDY_IDENTIFIER_SYSTEM_PATTERN,
       "ImagingStudy identifier.system must use http(s)://sys-ids.kemkes.go.id/acsn/{organization-ihs-number}",
     ),
   value: z.string().min(1),
@@ -35,8 +33,10 @@ export const ImagingStudyStatusSchema = z.enum([
 
 export const ImagingStudyCodingSchema = z.object({
   system: z.string().min(1),
+  version: z.string().optional(),
   code: z.string().min(1),
   display: z.string().optional(),
+  userSelected: z.boolean().optional(),
 });
 
 export const ImagingStudyRequiredCodeableConceptSchema = CodeableConceptSchema.extend({
@@ -78,25 +78,19 @@ export const ImagingStudySeriesSchema = z.object({
 });
 
 export const ImagingStudySearchParamsSchema = z.object({
+  ...COMMON_SEARCH_PARAMS,
   identifier: z
     .string()
     .regex(
-      ImagingStudySearchIdentifierRegex,
+      IMAGING_STUDY_SEARCH_IDENTIFIER_PATTERN,
       'ImagingStudy search "identifier" must use http(s)://sys-ids.kemkes.go.id/acsn/{subject}|{accession-number}',
     ),
 });
 
-export const ImagingStudyPatchOperationSchema = z.object({
-  op: z.literal("replace"),
-  path: z.string().min(1),
-  value: z.unknown(),
-});
-
-export const ImagingStudyPatchSchema = z.array(ImagingStudyPatchOperationSchema).min(1);
-
 export const ImagingStudyBaseSchema = z.object({
   resourceType: z.literal("ImagingStudy"),
-  identifier: z.array(ImagingStudyIdentifierSchema).min(1),
+  ...RESOURCE_FIELDS,
+  identifier: createOfficialIdentifiersSchema(ImagingStudyIdentifierSchema).min(1),
   status: ImagingStudyStatusSchema,
   modality: z.array(ImagingStudyCodingSchema).min(1),
   subject: ReferenceSchema,
@@ -123,10 +117,7 @@ export const ImagingStudyCreateSchema = ImagingStudyBaseSchema;
 export const ImagingStudySchema = ImagingStudyBaseSchema.extend({
   id: z.string().min(1),
   meta: MetaSchema.optional(),
-});
-
-export const ImagingStudyUpdateParamsSchema = z.object({
-  id: z.string().min(1),
+  identifier: z.array(IdentifierSchema).optional(),
 });
 
 export const ImagingStudyBundleSchema = createSearchBundleSchema(ImagingStudySchema);
@@ -138,8 +129,8 @@ export type ImagingStudyNote = z.infer<typeof ImagingStudyNoteSchema>;
 export type ImagingStudySeriesPerformer = z.infer<typeof ImagingStudySeriesPerformerSchema>;
 export type ImagingStudySeriesInstance = z.infer<typeof ImagingStudySeriesInstanceSchema>;
 export type ImagingStudySeries = z.infer<typeof ImagingStudySeriesSchema>;
-export type ImagingStudyPatchOperation = z.infer<typeof ImagingStudyPatchOperationSchema>;
-export type ImagingStudyPatchInput = z.infer<typeof ImagingStudyPatchSchema>;
+export type ImagingStudyPatchOperation = ReplacePatchOperation;
+export type ImagingStudyPatchInput = ReplacePatchInput;
 export type ImagingStudy = z.infer<typeof ImagingStudySchema>;
 export type ImagingStudyCreateInput = z.infer<typeof ImagingStudyCreateSchema>;
 export type ImagingStudySearchParams = z.infer<typeof ImagingStudySearchParamsSchema>;

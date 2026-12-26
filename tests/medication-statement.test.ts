@@ -1,8 +1,8 @@
 import { describe, test } from "node:test";
 
 import {
-  createSatuSehatClient,
   SatuSehatValidationError,
+  createSatuSehatClient,
   type MedicationStatementCreateInput,
 } from "../src";
 import { expect } from "./helpers/expect";
@@ -125,17 +125,11 @@ describe("medicationStatement endpoint", () => {
       },
     });
 
-    const medicationStatement = await client.medicationStatement.create(
-      medicationStatementPayload,
-    );
+    const medicationStatement = await client.medicationStatement.create(medicationStatementPayload);
 
-    expect((capturedBody as { resourceType: string }).resourceType).toBe(
-      "MedicationStatement",
-    );
+    expect((capturedBody as { resourceType: string }).resourceType).toBe("MedicationStatement");
     expect(medicationStatement.id).toBe("e2e5f59f-818a-4e06-a1d1-c1f5e473e1a4");
-    expect(medicationStatement.informationSource?.reference).toBe(
-      "Practitioner/N10000001",
-    );
+    expect(medicationStatement.informationSource?.reference).toBe("Practitioner/N10000001");
   });
 
   test("rejects payloads that send medicationReference and medicationCodeableConcept together", async () => {

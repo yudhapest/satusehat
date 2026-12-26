@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 
-import { createSatuSehatClient, SatuSehatValidationError } from "../src";
 import type { CarePlanCreateInput } from "../src";
+import { SatuSehatValidationError, createSatuSehatClient } from "../src";
 import { expect } from "./helpers/expect";
 
 const carePlanPayload: CarePlanCreateInput = {
@@ -56,7 +56,7 @@ const carePlanPayload: CarePlanCreateInput = {
 };
 
 describe("carePlan endpoint", () => {
-  test("validates that search requires patient, subject, or encounter", () => {
+  test("validates that search requires patient, subject, or encounter", async () => {
     const client = createSatuSehatClient({
       accessToken: "test-token",
       fetch: async () =>
@@ -66,17 +66,19 @@ describe("carePlan endpoint", () => {
         }),
     });
 
-    expect(() => client.carePlan.search({} as never)).toThrow(SatuSehatValidationError);
+    await expect(client.carePlan.search({} as never)).rejects.toBeInstanceOf(
+      SatuSehatValidationError,
+    );
   });
 
-  test("searches care plan and normalizes subject alias to patient", async () => {
+  test("searches care plan and sends the patient alias as subject, which the server requires", async () => {
     const client = createSatuSehatClient({
       accessToken: "test-token",
       fetch: async (input) => {
         const url = String(input);
-        expect(url).toContain("patient=100000030009");
+        expect(url).toContain("subject=100000030009");
         expect(url).toContain("encounter=4f735a03-128b-464d-bf91-e6eacdf1c38f");
-        expect(url).not.toContain("subject=");
+        expect(url).not.toContain("patient=");
 
         return new Response(
           JSON.stringify({
@@ -100,7 +102,7 @@ describe("carePlan endpoint", () => {
     });
 
     const result = await client.carePlan.search({
-      subject: "100000030009",
+      patient: "100000030009",
       encounter: "4f735a03-128b-464d-bf91-e6eacdf1c38f",
     });
 
@@ -135,7 +137,7 @@ describe("carePlan endpoint", () => {
 
     expect((capturedBody as { resourceType: string }).resourceType).toBe("CarePlan");
     expect(carePlan.id).toBe("4aa9ce4d-0712-4cfd-b7a0-396f9384f95f");
-    expect(carePlan.category[0]?.coding?.[0]?.code).toBe("736372004");
+    expect(carePlan.category?.[0]?.coding?.[0]?.code).toBe("736372004");
   });
 
   test("patches care plan with replace operations", async () => {
